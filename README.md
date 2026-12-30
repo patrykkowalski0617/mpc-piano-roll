@@ -32,6 +32,8 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | dwuklik / Dopasuj | cała sekwencja w oknie |
 | klik w nazwę tracka | tylko ten track i rysowanie w nim (drugi klik: wszystkie) |
 | oko / prawy klik w tracku | ukryj-pokaż |
+| M / S przy tracku | mute / solo (dowolnie wiele); tylko w podglądzie, nie trafia do kopii |
+| Czyść solo / Czyść mute | wyłącza wszystkie sola / muty (także te z projektu) |
 | przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość |
 | B (Rysuj) + przeciągnięcie | nowa nuta w uzbrojonym tracku |
 | prawy klik w nutę / Delete | usunięcie |
@@ -49,7 +51,8 @@ Znak **?** oznacza przypadek niepewny (nieznana wtyczka lub efekt zmieniający w
 ## Ograniczenia
 
 - Niezapisane w MPC zmiany nie są widoczne.
-- Pitch bend, drugi oscylator w interwale i efekty zmieniające wysokość nie są przeliczane.
+- Pitch bend jest rysowany linią na nucie i słychać go w odtwarzaczu. Zakres keygroupu pochodzi z projektu, dla wtyczek przyjęte ±2 półtony (do zmiany w **Transpozycje**). Linii nie da się jeszcze edytować.
+- Drugi oscylator w interwale i efekty zmieniające wysokość nie są przeliczane.
 
 ## Pliki
 

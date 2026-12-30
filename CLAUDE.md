@@ -46,6 +46,7 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Stan pluginu: JUCE base64 `<bajty>.<znaki>`, alfabet `.A-Za-z0-9+`, bity od najmłodszego.
 - Odyssey: rekordy po 12 bajtów (tag 4 znaki, uint32, float32 pod offsetem +8). `ooct` 0/0,5/1 = -24/0/+24; `1crs`/`2crs` środek 0,4209, oktawa 0,1531; `pfm2`/`pfm3` poziomy VCO w filtrze (brany głośniejszy).
 - Hype: po znaczniku 0x2711..0x2713 i uint32 78 idzie 78 floatów; indeks 63 = Transpose, półtony = round((v-0,5)*72). Mapa parametrów: `C:\ProgramData\Akai\MPC 3\Synths\AIR Music Technology - MPC - Hype\Plugin Skins`.
+- Pitch bend: event `type` 1, `automation.parameter` 128, `note` 256 (track) lub numer nuty; `value` 0,5 = zero. Zakres: `program.keygroup.pitchBendPositiveRange`/`NegativeRange`, dla wtyczek przyjęte 2.
 - Zapis .xpj: nie serializuj całego JSON od nowa (długie inty), podmieniaj fragmenty tekstu; gzip musi mieć nagłówek tekstowy w osobnym bloku deflate (`Music.gzipMPC`).
 - Pomiar: MPC 3 > File > Export > As Audio Mixdown z "Separate tracks"; eksport idzie w tempie transportu. Porównać energię przy zapisanej nucie -24/-12/0/+12 (MIDI 60 = 261,6 Hz).
 - Poprawki ręczne z UI siedzą w localStorage (klucz: track|plugin|preset|wartość z pliku).

@@ -23,7 +23,8 @@ const Player={
     }
     return this.buffers.get(root);
   },
-  note(n,when,dur,vel){
+  // glide: [[sekundy od startu, poltony]] z pitch bendu; key: nazwa tracka (do wyciszania w locie)
+  note(n,when,dur,vel,glide,key){
     const g=this.ctx.createGain(),buf=this.buffers.get(this.root(n));
     let src;
     if(buf instanceof AudioBuffer){
@@ -33,15 +34,20 @@ const Player={
       src=this.ctx.createOscillator();src.type='triangle';src.frequency.value=440*2**((n-69)/12);
       g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vel*.4,when+.01);g.gain.setTargetAtTime(vel*.1,when+.02,.4);
     }
+    if(glide){
+      const p=src.playbackRate||src.frequency,base=p.value;
+      for(const [at,st] of glide) p.setValueAtTime(base*2**(st/12),when+at);
+    }
+    src.key=key;
     g.gain.setTargetAtTime(0,when+dur,.08);
     src.connect(g);g.connect(this.out);src.start(when);src.stop(when+dur+.6);
     this.voices.add(src);src.onended=()=>this.voices.delete(src);
   },
   // perkusja: proste syntetyczne brzmienia (bez sampli z projektu)
-  drum(kind,when,vel){
+  drum(kind,when,vel,key){
     const c=this.ctx,g=c.createGain(),len={kick:.25,snare:.18,tom:.3,cymbal:.8,hat:.05}[kind];
     g.gain.setValueAtTime(vel*.9,when);g.gain.exponentialRampToValueAtTime(.001,when+len);g.connect(this.out);
-    const play=src=>{src.start(when);src.stop(when+len);this.voices.add(src);src.onended=()=>this.voices.delete(src)};
+    const play=src=>{src.key=key;src.start(when);src.stop(when+len);this.voices.add(src);src.onended=()=>this.voices.delete(src)};
     if(kind==='kick'||kind==='tom'){
       const o=c.createOscillator(),f=kind==='kick'?150:220;o.frequency.setValueAtTime(f,when);o.frequency.exponentialRampToValueAtTime(f/3,when+len);o.connect(g);play(o);return;
     }
@@ -62,8 +68,8 @@ const Player={
       let until=from+(this.ctx.currentTime+.2-t0)*perSec();
       for(;;){
         for(const n of notes()) if(n.s>=done&&n.s<Math.min(until,len))
-          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),.25+.75*n.v)
-                :this.note(n.n,t0+(n.s-from)/perSec(),(n.e-n.s)/perSec(),.25+.75*n.v);
+          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),.25+.75*n.v,n.t)
+                :this.note(n.n,t0+(n.s-from)/perSec(),(n.e-n.s)/perSec(),.25+.75*n.v,n.glide?.map(([d,st])=>[d/perSec(),st]),n.t);
         if(until<len) break;
         t0+=(len-from)/perSec();until-=len-from;from=0;done=0;      // petla
       }
@@ -78,6 +84,7 @@ const Player={
     };
     tick();
   },
+  silence(off){for(const v of this.voices) if(v.key&&off(v.key)){try{v.stop()}catch{}}},
   stop(){
     this.on=false;clearInterval(this.timer);cancelAnimationFrame(this.frame);
     for(const v of this.voices){try{v.stop()}catch{}}

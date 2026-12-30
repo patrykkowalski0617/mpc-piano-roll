@@ -133,12 +133,14 @@ sc.addEventListener('dblclick',ev=>{const {x,y}=point(ev);if(model&&!drawMode&&!
 // perkusja dostaje rodzaj brzmienia z nazwy tracka
 const drumKind=name=>/kick|stop/i.test(name)?'kick':/snare|werb|clap/i.test(name)?'snare':/tom/i.test(name)?'tom':/cym|crash|ride/i.test(name)?'cymbal':'hat';
 function audible(){
-  const shown=seq().notes.filter(visible),loud=shown.filter(n=>!trackOf(n.t).muted);
-  return (loud.length?loud:shown).map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n);
+  // solo gra niezaleznie od widocznosci; bez solo: to, co widac i nie jest wyciszone
+  const loud=seq().notes.filter(n=>solos.size?solos.has(n.t):visible(n)&&!isMuted(trackOf(n.t)));
+  return loud.map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n.bend?{...n,glide:n.bend.map(p=>[p[0],semis(trackOf(n.t),p[1])])}:n);
 }
 function hear(n){if(!n)return;trackOf(n.t).rhythm?Player.previewDrum(drumKind(n.t)):Player.preview(n.n)}
 function play(){
   const s=seq();
+  Player.init();for(const n of s.notes) if(!trackOf(n.t).rhythm) Player.load(Player.root(n.n));
   Player.start(audible,s.len,s.bpm||120,playPos,p=>{
     playPos=p;
     const x=KEYW+p*pxq-sc.scrollLeft;
