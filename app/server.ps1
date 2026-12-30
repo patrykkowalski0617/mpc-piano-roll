@@ -125,18 +125,20 @@ function Find-Claude {
 }
 function Send-Text($ctx, [string]$text, [int]$code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) 'text/plain; charset=utf-8' $code }
 
-# wersja w nazwie: duza-zmiana-poprawka (np. "Utwor v-36-1-0"); myslniki, bo MPC nie lubi kropek w nazwach; stare "v-36" to 36.0.0.
+# wersja w nazwie: duza-zmiana-poprawka (np. "Utwor v-36-1-0"); myslniki, bo MPC nie lubi kropek w nazwach; stare "v-36" to 1-36-0 (to byly kolejne zmiany, nie przebudowy).
 # duza = przebudowa, zmiana = zamierzona zmiana w muzyce, poprawka = techniczna (to, czego nie da sie zrobic w MPC)
 function Get-VersionName([string]$path, [string]$bump) {
     $folder = [IO.Path]::GetDirectoryName($path)
     $base = [IO.Path]::GetFileNameWithoutExtension($path) -replace '( (kolory|edycja)( \d+)?)+$', ''
     if ($base -match '^(.*(?<![A-Za-z])v-?)(\d+)(?:[.-](\d+))?(?:[.-](\d+))?(.*)$') {
-        $prefix = $matches[1]; $a = [int]$matches[2]; $b = [int]$matches[3]; $c = [int]$matches[4]; $suffix = [string]$matches[5]
+        $prefix = $matches[1]; $suffix = [string]$matches[5]
+        if ($null -ne $matches[4]) { $a = [int]$matches[2]; $b = [int]$matches[3]; $c = [int]$matches[4] }
+        else { $a = 1; $b = [int]$matches[2]; $c = [int]$matches[3] }   # stara numeracja: v-36 albo v9-1
     } else { $prefix = "$base v-"; $a = 1; $b = 0; $c = 0; $suffix = '' }
     while ($true) {
         if ($bump -eq 'major') { $a++; $b = 0; $c = 0 } elseif ($bump -eq 'patch') { $c++ } else { $b++; $c = 0 }
         $names = @("$prefix$a-$b-$c$suffix")
-        if ($b -eq 0 -and $c -eq 0) { $names += "$prefix$a$suffix" }   # stary zapis z jedna liczba zajmuje ten numer
+        if ($a -eq 1 -and $c -eq 0) { $names += "$prefix$b$suffix" }   # stary plik "v-37" zajmuje numer 1-37-0
         $taken = $names | Where-Object { (Test-Path -LiteralPath (Join-Path $folder "$_.xpj")) -or (Test-Path -LiteralPath (Join-Path $folder "${_}_[ProjectData]")) }
         if (-not $taken) { return $names[0] }
     }
@@ -175,7 +177,7 @@ function Invoke-Post($ctx) {
                 'Oknem MPC nie sterujesz: gdy trzeba zapisac, wczytac albo wyeksportowac w MPC, popros o to uzytkownika. ' +
                 'Zanim cokolwiek zmienisz, dopytaj po polsku o to, czego brakuje (tracki, sekwencja, styl, zakres). ' +
                 'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData. ' +
-                'Nazwa wersji ma trzy liczby, np. v-36-1-0 rozdzielone myslnikami, bez kropek (stare v-36 to 36-0-0): pierwsza rosnie przy duzej przebudowie, ' +
+                'Nazwa wersji ma trzy liczby, np. v-36-1-0 rozdzielone myslnikami, bez kropek (stare v-36 to 1-36-0): pierwsza rosnie przy duzej przebudowie, ' +
                 'druga przy zamierzonej zmianie w muzyce (nowy track, edycja nut, brzmienia, aranzu), trzecia przy poprawce technicznej ' +
                 '(to, czego uzytkownik nie moze zrobic sam w MPC, np. kolory lub naprawa pliku). Nizsze liczby zeruj, nie zajmuj istniejacej nazwy, ' +
                 'w razie watpliwosci zapytaj.'

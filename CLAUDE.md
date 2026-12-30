@@ -26,7 +26,7 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Przyciski skilli uruchamiają Claude Code (subskrypcja, bez API); skille pisane pod Cowork, launcher dodaje im instrukcję.
 
 ## Wersjonowanie kopii
-- `v-36-1-0` = duża przebudowa - zamierzona zmiana w muzyce - poprawka techniczna (czego nie da się zrobić w MPC). Stare `v-36` = 36-0-0. Myślniki, nie kropki (MPC ich nie przyjmuje). Logika w `Get-VersionName` (`app/server.ps1`), ta sama reguła w notce dla skilli.
+- `v-36-1-0` = duża przebudowa - zamierzona zmiana w muzyce - poprawka techniczna (czego nie da się zrobić w MPC). Stare `v-36` = 1-36-0, nowe projekty od `v-1-0-0`. Myślniki, nie kropki (MPC ich nie przyjmuje). Logika w `Get-VersionName` (`app/server.ps1`), ta sama reguła w notce dla skilli.
 
 ## Cel (słowami użytkownika, skrótowo)
 - "Wszystkie tracki na jednym piano rollu", w kolorach tracków; perkusja i pozostałe tracki też, z przełącznikami melodyczne/rytmiczne. MPC 3 nie pokazuje tego sam.
