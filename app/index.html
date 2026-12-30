@@ -2,55 +2,70 @@
 <html lang="pl"><head><meta charset="utf-8"><title>MPC Piano Roll</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%231f2024'/><rect x='7' y='11' width='50' height='42' rx='2' fill='%23f6e8cc'/><path d='M14.14 11v42M21.29 11v42M28.43 11v42M35.57 11v42M42.71 11v42M49.86 11v42' stroke='%233a3020' stroke-width='1'/><rect x='11.17' y='11' width='4.17' height='26.0' rx='1' fill='%23070707'/><rect x='19.50' y='11' width='4.17' height='26.0' rx='1' fill='%23070707'/><rect x='32.00' y='11' width='4.17' height='26.0' rx='1' fill='%23070707'/><rect x='40.33' y='11' width='4.17' height='26.0' rx='1' fill='%23070707'/><rect x='48.67' y='11' width='4.17' height='26.0' rx='1' fill='%23070707'/></svg>">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#16171a;color:#ddd;font:13px Segoe UI,system-ui,sans-serif;overflow:hidden}
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--radius:4px;--bg:#16171a;--panel:#1f2024;--control:#2b2d33;--line:#3b3e46;--text:#ddd;--muted:#a3a6ad;--accent:#e8a33d}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px Segoe UI,system-ui,sans-serif;overflow:hidden}
 body{display:flex;flex-direction:column}
-header{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#1f2024;flex-wrap:wrap}
-select,button{background:#2b2d33;color:#ddd;border:1px solid #3b3e46;border-radius:4px;padding:3px 7px;font:inherit}
-#status{color:#999;margin-left:auto}
-#legend{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px;background:#1b1c20;max-height:80px;overflow:auto}
-.chip{cursor:pointer;padding:1px 8px;border-radius:10px;border:1px solid #444;user-select:none;white-space:nowrap}
-.chip i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+header{display:flex;gap:var(--s2) var(--s4);align-items:center;padding:var(--s2) var(--s4);background:var(--panel);flex-wrap:wrap}
+label{display:flex;gap:var(--s2);align-items:center}
+select,button,input[type=number]{height:32px;background:var(--control);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:0 var(--s2);font:inherit}
+select{max-width:240px}
+button{cursor:pointer;white-space:nowrap}
+:is(select,button,input):hover:not(:disabled){border-color:var(--muted)}
+:is(select,button,input,.chip):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+:disabled{opacity:.45;cursor:default}
+button[aria-expanded=true]{border-color:var(--accent)}
+#keyname{width:30ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--accent)}
+#status{color:var(--muted);margin-left:auto;width:34ch;max-width:100%;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#legend{display:flex;flex-wrap:wrap;gap:var(--s1);padding:var(--s2) var(--s4);background:#1b1c20;max-height:80px;overflow:auto;flex-shrink:0}
+.chip{cursor:pointer;height:28px;display:flex;align-items:center;padding:0 var(--s2);border-radius:var(--radius);border:1px solid var(--line);user-select:none;white-space:nowrap;font-size:14px}
+.chip:hover{border-color:var(--muted)}
 .chip.off{opacity:.35;text-decoration:line-through}
+.chip small{margin-left:var(--s1);color:#9ab;font-size:13px}
 #wrap{flex:1;position:relative;min-height:0}
 #scroll{position:absolute;inset:0;overflow:auto}
 canvas{position:absolute;left:0;top:0;pointer-events:none}
-.chip i{width:18px}
-.chip small{margin-left:5px;color:#9ab}
-#trans{display:none;position:absolute;right:8px;top:8px;max-height:80%;overflow:auto;background:#1f2024;border:1px solid #555;border-radius:6px;padding:8px;z-index:4}
-#trans td,#trans th{padding:2px 8px;text-align:left;font-weight:400}
-#trans input{width:58px;background:#2b2d33;color:#ddd;border:1px solid #3b3e46;border-radius:4px}
-#tip{position:fixed;display:none;background:#000d;border:1px solid #555;border-radius:4px;padding:5px 8px;pointer-events:none;white-space:pre;z-index:5}
+.panel{display:none;position:absolute;right:var(--s4);top:var(--s4);max-height:calc(100% - 32px);width:min(760px,calc(100% - 32px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4);z-index:4}
+.panel.open{display:flex;flex-direction:column;gap:var(--s4)}
+.panel>*{flex-shrink:0}
+.panel p{margin:0;max-width:75ch}
+.panel h2{margin:0;font-size:20px;font-weight:600}
+.muted{color:var(--muted)}
+.table{overflow-x:auto}
+.panel table{border-collapse:collapse;width:100%}
+.panel td,.panel th{padding:var(--s1) var(--s2);text-align:left;font-weight:400;border-bottom:1px solid var(--line)}
+.panel th{color:var(--muted)}
+.panel input{width:72px}
+#chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:var(--s2)}
+.bar{display:flex;flex-direction:column;gap:var(--s1);border-left:2px solid var(--line);padding:var(--s1) var(--s2);min-width:0}
+.bar small{color:var(--muted);font-size:13px}
+.bar div{display:flex;gap:var(--s2);flex-wrap:wrap;overflow-wrap:anywhere}
+.bar .out{color:var(--accent)}
+.skill{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
+#tip{position:fixed;display:none;background:#000e;border:1px solid var(--line);border-radius:var(--radius);padding:var(--s2) var(--s3);pointer-events:none;white-space:pre-wrap;max-width:340px;z-index:5;font-size:14px}
 </style></head><body>
 <header>
  <b id="title">MPC Piano Roll</b>
  <label>Projekt <select id="proj"></select></label>
  <label>Sekwencja <select id="seq"></select></label>
+ <span id="keyname" title="Tonacja i skala policzone z nut"></span>
  <button id="fit" title="Cała sekwencja w oknie (dwuklik w siatkę)">Dopasuj</button>
- <button id="tbtn">Transpozycje</button>
- <label><input type="checkbox" id="distinct"> rozróżnij te same kolory</label>
+ <button data-panel="harm">Akordy i skala</button>
+ <button data-panel="trans">Transpozycje</button>
+ <button data-panel="skills">Skille</button>
+ <button id="recolor" title="Zapisuje kopię projektu, w której tracki z tym samym kolorem dostają różne. Oryginał zostaje bez zmian.">Kopia z unikalnymi kolorami</button>
+ <label><input type="checkbox" id="distinct"> wzory na te same kolory</label>
  <span id="status">Łączenie…</span>
 </header>
 <div id="legend"></div>
-<div id="wrap"><div id="scroll"><div id="space"></div></div><canvas id="cv"></canvas><div id="trans"></div></div>
+<div id="wrap"><div id="scroll"><div id="space"></div></div><canvas id="cv"></canvas><div id="harm" class="panel"></div><div id="trans" class="panel"></div><div id="skills" class="panel"></div></div>
 <div id="tip"></div>
+<script src="music.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const KEYW=68,RULER=26,BAR=3840;
+const KEYW=68,CHORDS=44,RULER=68,BAR=3840;
 const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const noteName=n=>NAMES[n%12]+(Math.floor(n/12)-2);   // numeracja jak w MPC: 60 = C3
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-// odcisk strojenia Odyssey (przelacznik oktaw i pitch obu oscylatorow): po ich zmianie reczna poprawka przestaje obowiazywac
-function odysseyTune(state){
-  try{
-    const dot=state.indexOf('.'),len=+state.slice(0,dot),A='.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+';
-    const b=new Uint8Array(len);let acc=0,bits=0,o=0;
-    for(const c of state.slice(dot+1)){acc|=A.indexOf(c)<<bits;bits+=6;while(bits>=8&&o<len){b[o++]=acc&255;acc>>=8;bits-=8}}
-    const txt=String.fromCharCode(...b),dv=new DataView(b.buffer);
-    return ['ooct','1crs','2crs','2syn','1alf'].map(k=>{const i=txt.indexOf(k);return i<0?'':dv.getFloat32(i+8,true).toFixed(3)}).join(',');
-  }catch{return ''}
-}
-// poprawki zmierzone na wyeksportowanych sciezkach audio (klucz: track|plugin|preset, wazne tylko dla tego samego stanu pluginu)
-const MEASURED={"Bass organs|Hype|Rich Organ": 12, "Chord|Hype|Rich Organ": 0, "Organ|Hype|Full Ensemble": 0, "Bell|Electric|Perky Tines": 0};
 let userFix={};
 // przesuniecie wynikajace z keygroupu dla danej nuty (instrument + warstwy)
 function keygroupShift(p,n){
@@ -62,7 +77,7 @@ function keygroupShift(p,n){
   return {st:(inst.coarseTune||0)+(shifts.length?Math.min(...shifts):0),
           untracked:layers.length>0&&layers.every(l=>!l.oscillatorMode&&l.keyTrackEnable===false)};
 }
-let model=null,loadedKey='',chosenProj='',chosenSeq='',pxq=0,rowH=12,lo=36,hi=84,hidden=new Set(),hover=null,hoverTrack=null,rects=[],busy=false,lastName='';
+let shownText='',shownId='',model=null,loadedKey='',chosenProj='',chosenSeq='',pxq=0,rowH=12,lo=36,hi=84,hidden=new Set(),hover=null,hoverTrack=null,rects=[],busy=false,lastName='';
 
 function parseProject(text){
   const d=JSON.parse(text.slice(text.indexOf('{'))).data;
@@ -75,12 +90,11 @@ function parseProject(text){
     const preset=p.plugin?.presetName||p.plugin?.plugin?.presetName||'';
     const state=p.plugin?.plugin?.state||p.plugin?.state||'';
     const key=[t.name,p.type===1?'keygroup':plug,preset].join('|');
-    const m=MEASURED[key];
+    const auto=p.type===3?Music.pluginShift(plug,state):{st:0,why:''},fx=Music.pitchEffects(p);
     tracks.push({name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
       muted:!!(t.mute||p.mixable?.mute),kind:p.type===1?'keygroup':plug||'plugin',preset,prog:p,
       base:(t.transposition||0)+(p.transpose||0)+(p.type===1?(p.keygroup?.transpose||0):0),
-      fixKey:plug==='Odyssey'?key+'|'+odysseyTune(state):key,measured:m??null,
-      plugin:p.type===3});
+      fixKey:key+'|'+(auto?auto.st:''),auto,fx});
   }
   const byName=new Map(tracks.map(t=>[t.name,t]));
   const seqs=d.sequences.map(s=>{
@@ -93,7 +107,7 @@ function parseProject(text){
         if(!e.note||e.type!==3||e.muted) continue;
         if(rep&&(e.time<start||e.time>=start+clen)) continue;
         for(let at=rep?e.time-start:e.time;at<len;at+=rep?clen:len)
-          {const tr=byName.get(c.key),w=e.note.note,k=tr.plugin?{st:0}:keygroupShift(tr.prog,w);
+          {const tr=byName.get(c.key),w=e.note.note,k=tr.prog.type===3?{st:0}:keygroupShift(tr.prog,w);
            if(k.untracked) tr.untracked=true;
            notes.push({t:c.key,w,base:tr.base+(v.transposition||0)+k.st,s:at,e:Math.min(len,at+e.note.length),v:e.note.velocity});}
       }
@@ -107,26 +121,104 @@ function parseProject(text){
 
 const seq=()=>model.seqs.find(s=>String(s.key)===chosenSeq)||model.seqs.find(s=>s.key===model.current)||model.seqs[0];
 const trackOf=name=>model.tracks.find(x=>x.name===name);
-const fixOf=t=>userFix[t.fixKey]??t.measured??0;
-const unsure=t=>t.untracked||(t.plugin&&userFix[t.fixKey]==null&&t.measured==null);
+const fixOf=t=>userFix[t.fixKey]??t.auto?.st??0;
+const unsure=t=>t.untracked||(userFix[t.fixKey]==null&&(!t.auto||t.fx.length>0));
 function applyPitch(){for(const n of seq().notes)n.n=Math.max(0,Math.min(127,n.w+n.base+fixOf(trackOf(n.t))))}
 
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const isOpen=id=>$(id).classList.contains('open');
+function table(head){const wrap=el('div',null,'table'),t=el('table'),tr=t.insertRow();for(const h of head)tr.append(el('th',h));wrap.append(t);return [wrap,t]}
 function transPanel(){
-  const box=$('trans');if(!model||box.style.display!=='block') return;
+  if(!model||!isOpen('trans')) return;
   const s=seq(),used=model.tracks.filter(t=>s.notes.some(n=>n.t===t.name));
-  const table=document.createElement('table');
-  table.innerHTML='<tr><th>Track</th><th>Instrument</th><th>Z projektu</th><th>Wtyczka (półtony)</th><th>Razem</th><th>Skąd</th></tr>';
+  const [wrap,rows]=table(['Track','Instrument','Z projektu','Wtyczka','Razem','Skąd']);
   for(const t of used){
-    const base=s.notes.find(n=>n.t===t.name).base,tr=table.insertRow();
+    const base=s.notes.find(n=>n.t===t.name).base,tr=rows.insertRow();
     for(const v of [t.name,t.kind+(t.preset?' · '+t.preset:''),base]) tr.insertCell().textContent=v;
-    const inp=document.createElement('input');inp.type='number';inp.step=1;inp.value=fixOf(t);
+    const inp=el('input');inp.type='number';inp.step=1;inp.value=fixOf(t);inp.setAttribute('aria-label','Półtony wtyczki: '+t.name);
     inp.onchange=()=>{inp.value===''?delete userFix[t.fixKey]:userFix[t.fixKey]=Math.round(+inp.value);store.set('fix',userFix);refresh()};
     tr.insertCell().append(inp);
     tr.insertCell().textContent=base+fixOf(t);
-    tr.insertCell().textContent=t.untracked?'sampel bez keytrackingu':userFix[t.fixKey]!=null?'wpisane':t.measured!=null?'zmierzone na v-26':t.plugin?'? niesprawdzone':'z projektu';
+    const why=t.untracked?'sampel bez keytrackingu':userFix[t.fixKey]!=null?'wpisane ręcznie':!t.auto?'? nieznana wtyczka':t.auto.why||'z projektu';
+    tr.insertCell().textContent=why+(t.fx.length?' · ? efekt: '+t.fx.join(', '):'');
   }
-  const note=document.createElement('div');note.textContent='Zapisz pole puste, aby wrócić do wartości domyślnej.';note.style.color='#999';
-  box.replaceChildren(table,note);
+  $('trans').replaceChildren(el('h2','Transpozycje (półtony)'),wrap,
+    el('p','Czytane z projektu: sekwencja, track, program, keygroup i jego warstwy, Transpose w Hype, Transpose i Coarse w Odyssey. Pitch bend i efekty zmieniające wysokość nie są przeliczane. Puste pole przywraca wartość z projektu.','muted'));
+}
+let harm=null;
+const chordInfo=c=>c.name+'\nbrzmi: '+c.notes.join(' ')+(c.passingNames.length?'\nprzejściowe: '+c.passingNames.join(' '):'')+(c.outside.length?'\npoza skalą: '+c.outside.join(' '):'');
+function harmPanel(){
+  if(!harm||!isOpen('harm')) return;
+  const k=harm.key,box=$('harm');
+  if(!k){box.replaceChildren(el('h2','Akordy i skala'),el('p','Brak nut w tej sekwencji.','muted'));return}
+  const info=[el('p','Skala: '+k.scale.join('  ')),
+    el('p',k.unused.length?'Dźwięki skali, które nie padają: '+k.unused.join(', '):'Padają wszystkie dźwięki skali.','muted')];
+  if(k.alt) info.push(el('p','Możliwe też: '+k.alt,'muted'));
+  const chart=el('div');chart.id='chart';
+  for(let b=0;b*BAR<seq().len;b++){
+    const cell=el('div',null,'bar'),row=el('div');
+    cell.append(el('small',b+1),row);
+    const here=harm.chords.filter(c=>c.s<(b+1)*BAR&&c.e>b*BAR);
+    for(const c of here){
+      // akord ciagnacy sie z poprzedniego taktu: znak powtorzenia zamiast nazwy (poza poczatkiem wiersza)
+      const x=el('span',c.s<b*BAR&&b%4&&here.length===1?'%':c.name,c.outside.length?'out':'');
+      x.title=chordInfo(c);row.append(x);
+    }
+    chart.append(cell);
+  }
+  const byBar={};for(const o of harm.outside) ((byBar[o.bar]??={})[o.name]??=new Set()).add(o.track);
+  const [wrap,t]=table(['Takt','Poza skalą','Track']);
+  for(const [bar,list] of Object.entries(byBar)) for(const [name,tracks] of Object.entries(list)){
+    const tr=t.insertRow();for(const v of [bar,name,[...tracks].join(', ')])tr.insertCell().textContent=v;
+  }
+  box.replaceChildren(el('h2',k.label),...info,chart,
+    el('p','Pomarańczowy akord ma dźwięk spoza skali. % = ten sam akord co w poprzednim takcie. Liczone ze wszystkich niewyciszonych tracków.','muted'),
+    ...(harm.outside.length?[el('h2','Odstępstwa od skali'),wrap]:[el('p','Żadna nuta nie wychodzi poza skalę.','muted')]));
+}
+function analyze(){
+  const s=seq(),muted=new Set(model.tracks.filter(t=>t.muted).map(t=>t.name));
+  harm=Music.analyze(s.notes.filter(n=>!muted.has(n.t)),s.len,BAR);
+  $('keyname').textContent=harm.key?'Tonacja: '+harm.key.label:'';
+  $('keyname').title=harm.key?'Skala: '+harm.key.scale.join(' '):'';
+}
+
+const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'X-MPC':'1'},body}),t=await r.text();if(!r.ok)throw new Error(t||r.status);return t};
+let noteUntil=0;
+function say(text){$('status').textContent=text;$('status').title=text;noteUntil=Date.now()+10000}
+let skillList=null;
+async function skillsPanel(){
+  if(!isOpen('skills')) return;
+  const box=$('skills'),head=el('h2','Skille');
+  if(!skillList){
+    box.replaceChildren(head,el('p','Wczytuję…','muted'));
+    try{const r=await fetch('/skills',{cache:'no-store'});if(!r.ok)throw 0;skillList=[].concat(await r.json())}
+    catch{box.replaceChildren(head,el('p','Nie udało się odczytać listy skilli.','muted'));return}
+  }
+  box.replaceChildren(head,el('p','Każdy przycisk otwiera okno Claude Code z tym skillem i bieżącym projektem. Zmiany zatwierdzasz w tym oknie.','muted'),
+    ...skillList.map(k=>{
+      const d=el('div',null,'skill'),b=el('button',k.title);
+      b.disabled=!shownId;
+      b.onclick=async()=>{b.disabled=true;try{await post('/skill?name='+encodeURIComponent(k.name)+'&id='+shownId);say('Otwieram Claude Code…')}catch(e){say('Nie udało się: '+e.message)}b.disabled=false};
+      d.append(b,el('p',k.description,'muted'));return d;
+    }),...(skillList.length?[]:[el('p','Nie znalazłem skilli MPC na tym komputerze.','muted')]));
+}
+function showPanel(id){
+  const open=!isOpen(id);
+  for(const b of document.querySelectorAll('[data-panel]')){
+    const on=open&&b.dataset.panel===id;b.setAttribute('aria-expanded',on);$(b.dataset.panel).classList.toggle('open',on);
+  }
+  transPanel();harmPanel();skillsPanel();
+}
+async function recolor(){
+  const b=$('recolor');b.disabled=true;say('Tworzę kopię…');
+  try{
+    const res=Music.uniqueColours(shownText,model.tracks.map(t=>t.name));
+    if(!res.changed){say('Kolory już się nie powtarzają');return}
+    const gz=await new Response(new Blob([res.text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    const name=await post('/copy?id='+shownId,gz);
+    say('Utworzono „'+name+'” – otwórz w MPC');
+  }catch(e){say('Kopia nieudana: '+e.message)}
+  finally{b.disabled=false}
 }
 
 // ten sam kolor w MPC: zostaje dokladnie ten kolor, a tracki rozni wzor
@@ -176,7 +268,7 @@ function refresh(refit){
     rowH=Math.max(7,Math.min(22,(sc.clientHeight-RULER-16)/(nhi-nlo+1)));pxq=minPxq();
     size();sc.scrollTop=(hi-nhi)*rowH;sc.scrollLeft=0;
   }else{size();sc.scrollTop=(hi-topNote)*rowH}
-  legend();transPanel();draw();
+  analyze();legend();transPanel();harmPanel();draw();
 }
 function size(){const s=seq();$('space').style.width=KEYW+s.len*pxq+'px';$('space').style.height=RULER+(hi-lo+1)*rowH+'px'}
 // zoom wokol kursora: fx w poziomie, fy w pionie
@@ -218,7 +310,8 @@ function drawKeyboard(g,Y){
   for(let c=first;c<=hi;c+=12){
     const y=u=>Y(c)+rowH-u*rowH;
     WHITE_ROWS.forEach((row,i)=>{
-      const back0=y(row),back1=y(row+1),front0=y(i*12/7),front1=y((i+1)*12/7),r=Math.min(3,rowH/3);
+      // na styku E/F nie ma czarnego klawisza, ktory zakrylby zalamanie: linia idzie prosto
+      const back0=y(row===5?36/7:row),back1=y(row===4?36/7:row+1),front0=y(i*12/7),front1=y((i+1)*12/7),r=Math.min(3,rowH/3);
       g.beginPath();
       g.moveTo(0,back1);g.lineTo(BL,back1);g.lineTo(BL,front1);
       g.arcTo(KEYW,front1,KEYW,front0,r);g.arcTo(KEYW,front0,BL,front0,r);
@@ -236,6 +329,29 @@ function drawKeyboard(g,Y){
       g.fillText(noteName(c),KEYW-4,(y(0)+y(12/7))/2);g.textAlign='left'}
   }
   g.restore();
+}
+
+// pas akordow: pelne symbole, gdy sie mieszcza; w oddaleniu sasiednie akordy o tej samej podstawie
+// lacza sie w jeden prosty symbol (Cm), a nazwa bez miejsca nie jest rysowana wcale (nigdy ucieta)
+function drawChords(g,X,W){
+  g.font='600 14px Segoe UI,sans-serif';
+  const fits=c=>g.measureText(c.name).width+8<=(c.e-c.s)*pxq;
+  const basic=c=>c.root==null?c.name:harm.names[c.root]+(/^(m(?!aj)|°)/.test(c.q)?'m':'');
+  const groups=[];
+  for(const c of harm?.chords||[]){
+    const last=groups[groups.length-1];
+    if(last&&basic(last.list[0])===basic(c)){last.list.push(c);last.e=c.e}else groups.push({s:c.s,e:c.e,list:[c]});
+  }
+  const label=(name,s,e,out)=>{
+    const x=X(s),w=(e-s)*pxq,left=Math.max(x,KEYW);if(x+w<KEYW||x>W)return;
+    g.fillStyle='#3b3e46';g.fillRect(x,CHORDS-16,1,RULER-CHORDS+16);
+    if(g.measureText(name).width+8>x+w-left)return;
+    g.fillStyle=out?'#e8a33d':'#fff';g.fillText(name,left+4,CHORDS+8);
+  };
+  for(const q of groups){
+    if(q.list.every(fits)) for(const c of q.list) label(c.name,c.s,c.e,c.outside.length);
+    else label(basic(q.list[0]),q.s,q.e,q.list.some(c=>c.outside.length));
+  }
 }
 
 function draw(){
@@ -267,8 +383,10 @@ function draw(){
   const every=Math.max(1,Math.ceil(28/(BAR*pxq)));
   for(let b=0;b*BAR<s.len;b+=every){const x=X(b*BAR);if(x>=KEYW-1&&x<W){g.fillStyle='#aaa';g.fillText(b+1,x+3,18)}}
   for(const m of s.marks){const x=X(m.bar*BAR);if(x>=KEYW&&x<W){g.fillStyle='#e8a33d';g.fillRect(x,0,2,RULER);g.fillText(m.name,x+4,7)}}
+  drawChords(g,X,W);
   drawKeyboard(g,Y);
   g.fillStyle='#1f2024';g.fillRect(0,0,KEYW,RULER);
+  g.fillStyle='#a3a6ad';g.font='11px Segoe UI,sans-serif';g.fillText('takt',16,18);g.fillText('akord',16,CHORDS+8);
 }
 
 const sc=$('scroll');
@@ -303,14 +421,17 @@ sc.onmousemove=ev=>{
   const hit=x>KEYW&&y>RULER?rects.findLast(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h):null;
   const n=hit?.n||null,tip=$('tip');
   if(n!==hover){hover=n;draw()}
-  if(!n){tip.style.display='none';return}
-  tip.textContent=`${n.t}\n${noteName(n.n)}${n.n!==n.w?' (w MPC '+noteName(n.w)+')':''}   takt ${Math.floor(n.s/BAR)+1}.${Math.floor(n.s%BAR/960)+1}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`;
-  tip.style.display='block';tip.style.left=Math.min(ev.clientX+12,innerWidth-200)+'px';tip.style.top=Math.min(ev.clientY+12,innerHeight-70)+'px';
+  const at=(x-KEYW+sc.scrollLeft)/pxq,chord=y>=CHORDS-16&&y<RULER&&x>KEYW?harm?.chords.find(c=>at>=c.s&&at<c.e):null;
+  if(!n&&!chord){tip.style.display='none';return}
+  tip.textContent=chord?chordInfo(chord):`${n.t}\n${noteName(n.n)}${n.n!==n.w?' (w MPC '+noteName(n.w)+')':''}   takt ${Math.floor(n.s/BAR)+1}.${Math.floor(n.s%BAR/960)+1}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`;
+  tip.style.display='block';tip.style.left=Math.max(16,Math.min(ev.clientX+12,innerWidth-356))+'px';tip.style.top=Math.min(ev.clientY+12,innerHeight-112)+'px';
 };
 sc.onmouseleave=()=>{$('tip').style.display='none';hover=null;draw()};
 $('fit').onclick=()=>refresh(true);
 userFix=store.get('fix',{});
-$('tbtn').onclick=()=>{const b=$('trans');b.style.display=b.style.display==='block'?'none':'block';transPanel()};
+for(const b of document.querySelectorAll('[data-panel]')){b.setAttribute('aria-expanded',false);b.onclick=()=>showPanel(b.dataset.panel)}
+addEventListener('keydown',ev=>{const b=document.querySelector('[data-panel][aria-expanded=true]');if(ev.key==='Escape'&&b)showPanel(b.dataset.panel)});
+$('recolor').onclick=recolor;$('recolor').disabled=true;
 $('distinct').checked=store.get('distinct',false);
 $('distinct').onchange=()=>{store.set('distinct',$('distinct').checked);if(model){legend();draw()}};
 $('seq').onchange=()=>{chosenSeq=$('seq').value;hover=null;refresh(true)};
@@ -338,15 +459,15 @@ async function tick(){
       const text=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
       const next=parseProject(text);           // blad (plik w trakcie zapisu) = ponowna proba za chwile
       const fresh=p.name!==lastName,prevCur=model?.current;
-      model=next;loadedKey=key;lastName=p.name;hover=null;
+      model=next;loadedKey=key;lastName=p.name;hover=null;shownText=text;shownId=p.id;$('recolor').disabled=false;
       if(fresh){hidden=new Set(store.get('hidden:'+p.name,[]));chosenSeq=''}
       if(prevCur!==next.current) chosenSeq='';
       options($('seq'),next.seqs.map(s=>[String(s.key),s.name]),String(seq().key));
-      refresh(fresh);
+      refresh(fresh);skillsPanel();
       document.title=p.name+' – Piano Roll';$('title').textContent=p.name;
     }
     const when=new Date(p.mtime).toLocaleString('pl-PL',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
-    $('status').textContent='Zapis: '+when+(st.mpc?'':' · MPC 3 zamknięte');
+    if(Date.now()>noteUntil) $('status').textContent='Zapis: '+when+(st.mpc?'':' · MPC 3 zamknięte');
   }catch(err){$('status').textContent='Brak połączenia lub błąd odczytu ('+err.message+') – ponawiam'}
   finally{busy=false}
 }

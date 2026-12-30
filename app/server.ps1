@@ -1,4 +1,4 @@
-# MPC Piano Roll - background watcher + local server. Only READS MPC files.
+# MPC Piano Roll - background watcher + local server. Never changes MPC projects (colour copy goes to a NEW file).
 param([switch]$Open, [switch]$NoBrowser, [int]$Port = 47333,
       [string]$Settings = "$env:APPDATA\Akai\MPC 3\MPC 3.settings")
 $ErrorActionPreference = 'Stop'
@@ -104,6 +104,64 @@ function Send-Bytes($ctx, [byte[]]$bytes, [string]$type, [int]$code = 200) {
     $ctx.Response.Close()
 }
 
+# --- skille: otwieraja interaktywne Claude Code, niczego nie robia same ---
+function Get-Skills {
+    Get-ChildItem "$env:USERPROFILE\.claude\plugins\synced\*\*\skills\*\SKILL.md" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Directory.Name -match '^(mpc-|voice-leading)' } | ForEach-Object {
+            $skill = $_.Directory.Name
+            $plugin = $_.Directory.Parent.Parent.Name
+            $desc = ''
+            $line = Get-Content -LiteralPath $_.FullName -Encoding UTF8 -TotalCount 10 | Where-Object { $_ -match '^description:' } | Select-Object -First 1
+            if ($line) { $desc = (($line -replace '^description:\s*', '').Trim('"', "'", ' ') -split '(?<=\.)\s')[0] }
+            $title = ($skill -replace '^mpc-', '' -replace '-', ' ')
+            @{ name = "${plugin}:$skill"; title = $title.Substring(0, 1).ToUpper() + $title.Substring(1); description = $desc }
+        }
+}
+function Find-Claude {
+    $c = Get-Command claude.exe -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    Get-ChildItem "$env:USERPROFILE\.vscode\extensions\anthropic.claude-code-*\resources\native-binary\claude.exe" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+}
+function Send-Text($ctx, [string]$text, [int]$code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) 'text/plain; charset=utf-8' $code }
+
+# kopia projektu pod nowa nazwa; oryginal i istniejace pliki nie sa nadpisywane
+function Save-Copy([string]$path, [IO.Stream]$body) {
+    $folder = [IO.Path]::GetDirectoryName($path); $base = [IO.Path]::GetFileNameWithoutExtension($path)
+    $n = 1
+    do {
+        $name = if ($n -eq 1) { "$base kolory" } else { "$base kolory $n" }
+        $target = Join-Path $folder "$name.xpj"; $data = Join-Path $folder "${name}_[ProjectData]"; $n++
+    } while ((Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $data))
+    $source = Join-Path $folder "${base}_[ProjectData]"
+    if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $data -Recurse }
+    $fs = [IO.File]::Open($target, 'CreateNew', 'Write')
+    try { $body.CopyTo($fs) } finally { $fs.Dispose() }
+    # data oryginalu: kopia nie ma udawac swiezego zapisu z MPC
+    (Get-Item -LiteralPath $target).LastWriteTimeUtc = (Get-Item -LiteralPath $path).LastWriteTimeUtc
+    $name
+}
+
+function Invoke-Post($ctx) {
+    # tylko wlasne okno: naglowek X-MPC wymusza preflight, ktorego obce strony nie przejda
+    $origin = $ctx.Request.Headers['Origin']
+    if ($ctx.Request.Headers['X-MPC'] -ne '1' -or ($origin -and $origin -ne $url.TrimEnd('/'))) { Send-Text $ctx 'odmowa' 403; return }
+    $path = $script:ids[[string]$ctx.Request.QueryString['id']]
+    if (-not $path) { Send-Text $ctx 'nie znam tego projektu' 404; return }
+    switch ($ctx.Request.Url.AbsolutePath) {
+        '/copy' { Send-Text $ctx (Save-Copy $path $ctx.Request.InputStream) }
+        '/skill' {
+            $name = [string]$ctx.Request.QueryString['name']
+            if (-not (Get-Skills | Where-Object { $_.name -eq $name })) { Send-Text $ctx 'nie ma takiego skilla' 404; return }
+            $claude = Find-Claude
+            if (-not $claude) { Send-Text $ctx 'nie znalazlem Claude Code' 500; return }
+            Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path`"" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
+            Send-Text $ctx 'ok'
+        }
+        default { Send-Text $ctx 'nie ma' 404 }
+    }
+}
+
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add($url)
 $listener.Start()
@@ -115,8 +173,11 @@ while ($true) {
         $ctx = $pending.Result
         $pending = $listener.GetContextAsync()
         try {
-            switch ($ctx.Request.Url.AbsolutePath) {
+            if ($ctx.Request.HttpMethod -eq 'POST') { Invoke-Post $ctx }
+            else { switch ($ctx.Request.Url.AbsolutePath) {
                 '/' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'index.html'))) 'text/html; charset=utf-8' }
+                '/music.js' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'music.js'))) 'text/javascript; charset=utf-8' }
+                '/skills' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(Get-Skills) -Compress))) 'application/json; charset=utf-8' }
                 '/state' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((Get-State | ConvertTo-Json -Depth 4 -Compress))) 'application/json' }
                 '/project' {
                     $path = $script:ids[[string]$ctx.Request.QueryString['id']]
@@ -127,7 +188,7 @@ while ($true) {
                     } else { Send-Bytes $ctx ([byte[]]@()) 'text/plain' 404 }
                 }
                 default { Send-Bytes $ctx ([byte[]]@()) 'text/plain' 404 }
-            }
+            } }
         } catch { try { $ctx.Response.Abort() } catch { } }
     }
     # open the window once each time MPC 3 starts
