@@ -53,6 +53,7 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .row .eye{width:24px;padding:0;justify-content:center;flex-shrink:0;color:var(--muted)}
 .row.off .name,.row.empty .name,.row.silent .name{opacity:.4}
 .row.off .eye{opacity:.4}
+.seg{display:flex;gap:var(--s1)}.seg button{flex:1}
 .sidefoot{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);border-top:1px solid var(--line);font-size:14px}
 #wrap{flex:1;position:relative;min-height:0;min-width:0}
 #scroll{position:absolute;inset:0;overflow:auto}
@@ -127,7 +128,11 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   </div>
   <ul id="legend"></ul>
   <div class="sidefoot">
-   <label title="Odsłuch: wszystkie nuty jednakowo głośno, jak na jednym instrumencie. Wyłączone: głośność z velocity nut."><input type="checkbox" id="flat"> Równa głośność w odsłuchu</label>
+   <span id="volLabel">Głośność odsłuchu</span>
+   <div class="seg" role="group" aria-labelledby="volLabel">
+    <button id="volflat" title="Wszystkie dźwięki wyrównane do pianina, bez velocity i suwaków">Równa</button>
+    <button id="volproj" title="Velocity nut, suwaki tracków, padów i warstw z projektu. Automatyka głośności nie jest czytana.">Z projektu</button>
+   </div>
    <label><input type="checkbox" id="distinct"> Wzory na te same kolory</label>
   </div>
  </aside>
@@ -188,7 +193,7 @@ function buildModel(d){
     const state=p.plugin?.plugin?.state||p.plugin?.state||'';
     const key=[t.name,p.type===1?'keygroup':plug,preset].join('|');
     const auto=p.type===3&&!rhythm?Music.pluginShift(plug,state):{st:0,why:''},fx=rhythm?[]:Music.pitchEffects(p);
-    tracks.push({idx:d.tracks.indexOf(t),sound,name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
+    tracks.push({idx:d.tracks.indexOf(t),sound,level:((target||t).volume??1)*fader(p.mixable?.volume),name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
       muted:!!(t.mute||own.mixable?.mute),kind:p.type===3?plug||'plugin':type,preset,prog:p,num,type,rhythm,
       base:rhythm?0:(t.transposition||0)+(own.transpose||0)+(target?p.transpose||0:0)+(p.type===1?(p.keygroup?.transpose||0):0),
       fixKey:key+'|'+(auto?auto.st:''),auto,fx});
@@ -221,7 +226,7 @@ function buildModel(d){
       for(const e of cl.eventList.events){
         const x=e.audio;if(e.type!==4||!x||e.muted||x.mute||!x.sample?.path||(rep&&(e.time<start||e.time>=start+clen))) continue;
         for(let at=rep?e.time-start:e.time;at<len;at+=rep?clen:len)
-          audio.push({t:c.key,s:at,e:Math.min(len,at+(x.length||len)),file:x.sample.path,from:x.sliceStart||0,to:x.sliceEnd||0});
+          audio.push({t:c.key,volume:x.volume??1,s:at,e:Math.min(len,at+(x.length||len)),file:x.sample.path,from:x.sliceStart||0,to:x.sliceEnd||0});
       }
     }
     return {key:s.key,name:v.name,len,bpm:v.bpm,notes,audio,marks,loopStart:v.loopStartPulses||0,loopEnd:v.loopEndPulses||len,loopOn:!!v.loop};
@@ -256,6 +261,8 @@ const semis=(t,v)=>v*rangeOf(t)[v>0?0:1];
 let mutes={},solos=new Set(),bendFix={};
 const isMuted=t=>mutes[t.name]??t.muted;
 const heard=t=>solos.size?solos.has(t.name):!isMuted(t);
+// suwak MPC: liniowe wzmocnienie, 0,708 to wartosc domyslna
+const fader=v=>(v??.708)/.708;
 const seq=()=>model.seqs.find(s=>String(s.key)===chosenSeq)||model.seqs.find(s=>s.key===model.current)||model.seqs[0];
 const trackOf=name=>model.tracks.find(x=>x.name===name);
 const fixOf=t=>userFix[t.fixKey]??t.auto?.st??0;
@@ -655,8 +662,9 @@ $('fm').onclick=()=>toggleShow('m');$('fr').onclick=()=>toggleShow('r');
 $('tracksbtn').onclick=()=>$('tracksbtn').setAttribute('aria-expanded',$('side').classList.toggle('open'));
 for(const b of document.querySelectorAll('[data-panel]')){b.setAttribute('aria-expanded',false);b.onclick=()=>showPanel(b.dataset.panel)}
 addEventListener('keydown',ev=>{const b=document.querySelector('[data-panel][aria-expanded=true]');if(ev.key==='Escape'&&b)showPanel(b.dataset.panel)});
-Player.flat=$('flat').checked=store.get('flat',true);
-$('flat').onchange=()=>{Player.flat=$('flat').checked;store.set('flat',Player.flat)};
+function volumeMode(flat){Player.flat=flat;store.set('flat',flat);$('volflat').setAttribute('aria-pressed',flat);$('volproj').setAttribute('aria-pressed',!flat)}
+volumeMode(store.get('flat',true));
+$('volflat').onclick=()=>volumeMode(true);$('volproj').onclick=()=>volumeMode(false);
 $('distinct').checked=store.get('distinct',false);
 $('distinct').onchange=()=>{store.set('distinct',$('distinct').checked);if(model){legend();draw()}};
 $('seq').onchange=()=>{chosenSeq=$('seq').value;hover=null;Player.stop();playPos=0;loadLoop();refresh(true)};

@@ -254,17 +254,18 @@ function samplesFor(t,n){
       const root=l.rootNote?l.rootNote-1:model.data.samples?.find(s=>s.path===l.sampleFile)?.metadata?.rootNote??60;
       semis=n.n-root;
     }
-    return {project:shownId,file:l.sampleFile,from,to,rate:2**(semis/12),oneShot:p.type===0&&x.triggerMode===0,choke:group&&t.name+'|'+group};
+    const gain=fader(x.mixable?.volume)*(l.volume?.gainCoefficient??1);
+    return {project:shownId,file:l.sampleFile,from,to,gain,rate:2**(semis/12),oneShot:p.type===0&&x.triggerMode===0,choke:group&&t.name+'|'+group};
   });
 }
 // klipy audio z sekwencji (tracki audio i inne)
 const audioClips=()=>seq().audio.filter(a=>solos.size?solos.has(a.t):!hidden.has(a.t)&&!isMuted(trackOf(a.t)))
-  .map(a=>({...a,audio:true,v:1,smp:[{project:shownId,file:a.file,from:a.from,to:a.to,rate:1}]}));
+  .map(a=>({...a,audio:true,v:1,mix:trackOf(a.t).level*a.volume,smp:[{project:shownId,file:a.file,from:a.from,to:a.to,rate:1}]}));
 
 function withSound(n){
   const t=trackOf(n.t),smp=samplesFor(t,n);
-  if(t.rhythm) return {...n,drum:drumKind(t.sound),smp};
-  return {...n,smp,glide:n.bend?.map(p=>[p[0],semis(t,p[1])])};
+  if(t.rhythm) return {...n,mix:t.level,drum:drumKind(t.sound),smp};
+  return {...n,mix:t.level,smp,glide:n.bend?.map(p=>[p[0],semis(t,p[1])])};
 }
 function audible(){
   // solo gra niezaleznie od widocznosci; bez solo: to, co widac i nie jest wyciszone

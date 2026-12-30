@@ -18,8 +18,8 @@ const Player={
     let sum=0;for(const v of b.data) sum+=v*v;
     return Math.max(0,Math.min(1,1+10*Math.log10(sum/b.data.length||1e-9)/48));
   },flat:true,level:new Map(),
-  // glosnosc nuty: w trybie rownym stala, inaczej z velocity
-  loud(v){return this.flat?.7:.25+.75*v},
+  // glosnosc nuty: rowna = stala; z projektu = velocity razy suwaki (mix)
+  loud(v,mix=1){return this.flat?.7:(.25+.75*v)*mix},
   init(){
     if(!this.ctx){
       this.ctx=new AudioContext();
@@ -78,8 +78,9 @@ const Player={
     if(len<=0) return true;
     const src=this.ctx.createBufferSource(),g=this.ctx.createGain();
     src.buffer=f.buffer;src.playbackRate.value=rate;
-    g.gain.setValueAtTime(vel*(this.flat?f.gains.get(gk):1),when);
-    g.gain.setValueAtTime(vel*(this.flat?f.gains.get(gk):1),when+Math.max(0,len-.012));
+    const amp=vel*(this.flat?f.gains.get(gk):spec.gain??1);   // z projektu: surowy poziom sampla i suwaki pada
+    g.gain.setValueAtTime(amp,when);
+    g.gain.setValueAtTime(amp,when+Math.max(0,len-.012));
     g.gain.linearRampToValueAtTime(0,when+len);
     src.connect(g);g.connect(this.bus(key));src.start(when,from+offset*rate);src.stop(when+len+.01);
     if(spec.choke){const old=this.chokes.get(spec.choke);if(old&&old.at<when){try{old.src.stop(when)}catch{}}this.chokes.set(spec.choke,{src,at:when})}
@@ -105,17 +106,30 @@ const Player={
     src.connect(g);g.connect(this.bus(key));src.start(when);src.stop(when+dur+.6);
     this.voices.add(src);src.onended=()=>this.voices.delete(src);
   },
-  // perkusja: proste syntetyczne brzmienia (bez sampli z projektu)
-  drum(kind,when,vel,key){
-    const c=this.ctx,g=c.createGain(),len={kick:.25,snare:.18,tom:.3,cymbal:.8,hat:.05}[kind];
-    g.gain.setValueAtTime(vel*.9,when);g.gain.exponentialRampToValueAtTime(.001,when+len);g.connect(this.bus(key));
-    const play=src=>{src.key=key;src.start(when);src.stop(when+len);this.voices.add(src);src.onended=()=>this.voices.delete(src)};
+  // perkusja DrumSynth: proste syntetyczne brzmienia
+  synth(c,dest,kind,when,amp){
+    const g=c.createGain(),len={kick:.25,snare:.18,tom:.3,cymbal:.8,hat:.05}[kind];
+    g.gain.setValueAtTime(amp,when);g.gain.exponentialRampToValueAtTime(amp*.001,when+len);g.connect(dest);
+    const play=src=>{src.start(when);src.stop(when+len);return src};
     if(kind==='kick'||kind==='tom'){
-      const o=c.createOscillator(),f=kind==='kick'?150:220;o.frequency.setValueAtTime(f,when);o.frequency.exponentialRampToValueAtTime(f/3,when+len);o.connect(g);play(o);return;
+      const o=c.createOscillator(),f=kind==='kick'?150:220;o.frequency.setValueAtTime(f,when);o.frequency.exponentialRampToValueAtTime(f/3,when+len);o.connect(g);return play(o);
     }
-    if(!this.noise){this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=this.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
-    const src=c.createBufferSource(),hp=c.createBiquadFilter();src.buffer=this.noise;hp.type='highpass';hp.frequency.value=kind==='snare'?1200:7000;
-    src.connect(hp);hp.connect(g);play(src);
+    const noise=c.createBuffer(1,c.sampleRate,c.sampleRate),d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const src=c.createBufferSource(),hp=c.createBiquadFilter();src.buffer=noise;hp.type='highpass';hp.frequency.value=kind==='snare'?1200:7000;
+    src.connect(hp);hp.connect(g);return play(src);
+  },
+  // wyrownanie syntezy ta sama miara co sample: kazdy rodzaj renderowany raz na sucho
+  drumLevels:{},
+  calibrate(){
+    return this.calibrated??=Promise.all(['kick','snare','tom','cymbal','hat'].map(async kind=>{
+      const c=new OfflineAudioContext(1,this.ctx.sampleRate,this.ctx.sampleRate);
+      this.synth(c,c.destination,kind,0,1);
+      this.drumLevels[kind]=this.gainFor(await c.startRendering());
+    }));
+  },
+  drum(kind,when,vel,key){
+    const src=this.synth(this.ctx,this.bus(key),kind,when,vel*(this.drumLevels[kind]??1));
+    src.key=key;this.voices.add(src);src.onended=()=>this.voices.delete(src);
   },
   previewDrum(kind){this.init();this.drum(kind,this.ctx.currentTime,.7)},
   async preview(n){this.init();await this.load(this.root(n));this.note(n,this.ctx.currentTime,.3,.7)},
@@ -134,13 +148,13 @@ const Player={
       let until=from+(this.ctx.currentTime+.2-t0)*perSec();
       for(;;){
         const [a,b]=bounds();
-        if(entered){entered=false;for(const n of notes()) if(n.audio&&n.s<done&&n.e>done) for(const sp of n.smp) this.sample(sp,t0+(done-from)/perSec(),(Math.min(n.e,b)-done)/perSec(),this.loud(n.v),n.t,(done-n.s)/perSec())}
+        if(entered){entered=false;for(const n of notes()) if(n.audio&&n.s<done&&n.e>done) for(const sp of n.smp) this.sample(sp,t0+(done-from)/perSec(),(Math.min(n.e,b)-done)/perSec(),this.loud(n.v,n.mix),n.t,(done-n.s)/perSec())}
         for(const n of notes()) if(n.s>=done&&n.s<Math.min(until,b))
           if(n.smp&&n.smp.every(sp=>this.files.get(this.sampleKey(sp))?.buffer)){
-            for(const sp of n.smp) this.sample(sp,t0+(n.s-from)/perSec(),(Math.min(n.e,b)-n.s)/perSec(),this.loud(n.v)/Math.sqrt(n.smp.length),n.t);
+            for(const sp of n.smp) this.sample(sp,t0+(n.s-from)/perSec(),(Math.min(n.e,b)-n.s)/perSec(),this.loud(n.v,n.mix)/(this.flat?Math.sqrt(n.smp.length):1),n.t);
           }else if(!n.audio)
-          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),this.loud(n.v),n.t)
-                :this.note(n.n,t0+(n.s-from)/perSec(),(Math.min(n.e,b)-n.s)/perSec(),this.loud(n.v),n.glide?.map(([d,st])=>[d/perSec(),st]),n.t);
+          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),this.loud(n.v,n.mix),n.t)
+                :this.note(n.n,t0+(n.s-from)/perSec(),(Math.min(n.e,b)-n.s)/perSec(),this.loud(n.v,n.mix),n.glide?.map(([d,st])=>[d/perSec(),st]),n.t);
         if(until<b) break;
         t0+=(b-from)/perSec();until-=b-from;from=a;done=a;entered=true; // petla
       }
@@ -158,7 +172,7 @@ const Player={
   // pobiera z gory wszystko, co zaraz zagra
   prepare(notes){
     this.init();
-    const jobs=[];
+    const jobs=[this.calibrate()];
     for(const n of notes){
       if(n.smp) for(const sp of n.smp) jobs.push(this.loadSample(sp));
       else if(!n.drum) jobs.push(this.load(this.root(n.n)));
