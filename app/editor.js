@@ -144,7 +144,7 @@ function paste(where){
     clip.events.push(e);made.push({c,e,at});
   }
   if(!made.length){say('Nie ma gdzie wkleić (koniec sekwencji albo brak klipu)');return}
-  selected=null;picked=new Set(made.map(m=>m.e));commit(h);
+  armed=made[0].c.track;selected=null;picked=new Set(made.map(m=>m.e));commit(h);
   clipboard=made.map(m=>({track:m.c.track,at:m.at,e:structuredClone(m.e)}));   // kolejne wklejenie idzie dalej
   say('Wklejono nuty: '+made.length+(skipped?' (pominięte: '+skipped+')':''));
 }
@@ -154,7 +154,9 @@ sc.addEventListener('pointerdown',ev=>{
   const {x,y}=point(ev);
   if(!model||(ev.button>1&&tool!=='bend')||x>sc.clientWidth||y>sc.clientHeight) return;
   $('side').classList.remove('open');
-  const q=ev.button===0&&(tool===''||tool==='draw'||tool==='select')?hit(x,y):null;
+  let q=ev.button===0&&(tool===''||tool==='draw'||tool==='select')?hit(x,y):null;
+  const selecting=tool==='select'||ev.shiftKey;    // zaznaczamy tylko w edytowanym tracku
+  if(selecting&&q&&q.n.t!==armed) q=null;
   drag={x:ev.clientX,y:ev.clientY,l:sc.scrollLeft,t:sc.scrollTop,lx:ev.clientX,ly:ev.clientY,ox:ev.clientX,oy:ev.clientY,mode:'pan',moved:false};
   if(y<CHORDS-16&&x>KEYW&&ev.button===0) Object.assign(drag,{mode:'loop',at:tickAt(x)});
   else if(y<RULER) drag.mode='zx';
@@ -179,7 +181,8 @@ sc.addEventListener('pointerdown',ev=>{
     const notes=chosen();
     Object.assign(drag,{mode:onEdge(q,x)?'resize':'move',n,h:snapshots(notes),group:notes.map(m=>({n:m,orig:{...m.ev.note,time:m.ev.time}})),pitch:n.n,at:startOf(n)});
     hear(n);legend();draw();
-  }else if(ev.button===0&&(tool==='select'||ev.shiftKey)){
+  }else if(ev.button===0&&selecting){
+    if(!armed){say('Najpierw kliknij nazwę tracka, w którym chcesz zaznaczać');drag=null;return}
     if(!ev.shiftKey){picked.clear();selected=null}
     Object.assign(drag,{mode:'select',x0:x,y0:y,rect:{x,y,w:0,h:0}});draw();
   }else if(tool==='draw'&&ev.button===0){
@@ -226,8 +229,7 @@ function release(){
   else if(d.mode==='erase'){if(d.h.length) commit(d.h)}
   else if(d.mode==='select'){
     const r=d.rect,inside=rects.filter(q=>q.x<=r.x+r.w&&q.x+q.w>=r.x&&q.y<=r.y+r.h&&q.y+q.h>=r.y);
-    const own=inside.filter(q=>q.n.t===armed);                    // uzbrojony track ma pierwszenstwo
-    for(const q of own.length?own:inside) picked.add(q.n.ev);
+    for(const q of inside) if(q.n.t===armed) picked.add(q.n.ev);
     say(picked.size?'Zaznaczone nuty: '+picked.size:'Nic nie zaznaczono');draw();
   }
   else if(d.mode==='new') commit(d.h);

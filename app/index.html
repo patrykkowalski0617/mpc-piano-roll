@@ -122,7 +122,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   <button data-panel="skills">Skille</button>
  </div>
  <div class="group tools" role="toolbar" aria-label="Narzędzia">
-  <button data-tool="select" aria-pressed="false" title="Zaznaczanie (V): obrysuj nuty prostokątem; Shift dodaje. Działa też Shift+przeciągnięcie bez tego narzędzia.">⬚ Zaznacz</button>
+  <button data-tool="select" aria-pressed="false" title="Zaznaczanie (V) w edytowanym tracku: obrysuj nuty prostokątem; Shift dodaje. Działa też Shift+przeciągnięcie bez tego narzędzia.">⬚ Zaznacz</button>
   <button id="draw" data-tool="draw" aria-pressed="false" title="Rysowanie nut (B): przeciągnij po pustym miejscu">✎ Rysuj</button>
   <button data-tool="erase" aria-pressed="false" title="Gumka (E): kliknij albo przeciągnij po nutach, żeby je usunąć">✕ Gumka</button>
   <button data-tool="mute" aria-pressed="false" title="Wyciszanie nut (N): zaznacz prostokątem nuty uzbrojonego tracka">Mute</button>
@@ -376,15 +376,23 @@ function analyze(){
 const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'X-MPC':'1'},body}),t=await r.text();if(!r.ok)throw new Error(t||r.status);return t};
 let noteUntil=0;
 function say(text){$('status').textContent=text;$('status').title=text;noteUntil=Date.now()+10000}
-let skillList=null;
-async function skillsPanel(){
+// lista skilli: od razu ta zapamietana, a w tle swieza (przy starcie okna i przy kazdym otwarciu panelu)
+let skillList=null,skillLoad=null,skillError=false;
+function loadSkills(){
+  return skillLoad??=(async()=>{
+    try{
+      const r=await fetch('/skills',{cache:'no-store'});if(!r.ok) throw 0;
+      const list=[].concat(await r.json()),differs=JSON.stringify(list)!==JSON.stringify(skillList);
+      skillList=list;store.set('skills',list);skillError=false;
+      if(differs) skillsPanel();
+    }catch{skillError=true;if(!skillList) skillsPanel()}
+    finally{skillLoad=null}
+  })();
+}
+function skillsPanel(){
   if(!isOpen('skills')) return;
   const box=$('skills'),head=el('h2','Skille');
-  if(!skillList){
-    box.replaceChildren(head,el('p','Wczytuję…','muted'));
-    try{const r=await fetch('/skills',{cache:'no-store'});if(!r.ok)throw 0;skillList=[].concat(await r.json())}
-    catch{box.replaceChildren(head,el('p','Nie udało się odczytać listy skilli.','muted'));return}
-  }
+  if(!skillList){box.replaceChildren(head,el('p',skillError?'Nie udało się odczytać listy skilli – zamknij i otwórz panel.':'Wczytuję…','muted'));return}
   box.replaceChildren(head,el('p','Każdy przycisk otwiera okno Claude Code z tym skillem i bieżącym projektem. Jeśli zapyta, czy ufasz folderowi, naciśnij Enter; dalej zatwierdzasz w tym oknie. Kolory pojawią się potem na liście tracków.','muted'),
     ...skillList.map(k=>{
       const d=el('div',null,'skill'),b=el('button',k.title);
@@ -399,6 +407,7 @@ function showPanel(id){
     const on=open&&b.dataset.panel===id;b.setAttribute('aria-expanded',on);$(b.dataset.panel).classList.toggle('open',on);
   }
   transPanel();harmPanel();skillsPanel();
+  if(open&&id==='skills') loadSkills();
 }
 async function saveCopy(text,bump){
   const name=await post('/copy?bump='+bump+'&id='+shownId,Music.gzipMPC(text));
@@ -508,7 +517,7 @@ function legend(){
     name.onclick=()=>{
       const others=model.tracks.map(x=>x.name).filter(x=>x!==t.name);
       const solo=!hidden.has(t.name)&&others.every(x=>hidden.has(x));
-      hidden=new Set(solo?[]:others);armed=t.name;saveHidden();hoverTrack=null;refresh()};
+      hidden=new Set(solo?[]:others);if(armed!==t.name){picked.clear();selected=null}armed=t.name;saveHidden();hoverTrack=null;refresh()};
     c.onmouseenter=()=>{hoverTrack=t.name;draw()};c.onmouseleave=()=>{hoverTrack=null;draw()};
     return c;
   }));
@@ -803,6 +812,7 @@ async function tick(){
   }catch(err){$('status').textContent='Brak połączenia lub błąd odczytu ('+err.message+') – ponawiam'}
   finally{busy=false}
 }
+skillList=store.get('skills',null);loadSkills();
 tick();setInterval(tick,1500);
 </script>
 <script src="editor.js"></script></body></html>

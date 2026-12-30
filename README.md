@@ -47,7 +47,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | M / S przy tracku | mute / solo (dowolnie wiele); tylko w podglądzie, nie trafia do kopii |
 | Czyść solo / Czyść mute | wyłącza wszystkie sola / muty (także te z projektu) |
 | przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość (Alt: bez siatki) |
-| V lub Shift + przeciągnięcie / Shift + klik | zaznaczanie wielu nut |
+| V lub Shift + przeciągnięcie / Shift + klik | zaznaczanie wielu nut (tylko w edytowanym tracku) |
 | F5 | odświeżenie (po instalacji okno robi to samo; wersja jest w stopce) |
 | kwadrat koloru przy tracku | wybór jednego z 24 kolorów MPC (kropka = zajęty); trafia do pliku z kopią |
 | E / Gumka | usuwanie nut kliknięciem lub przeciągnięciem |
