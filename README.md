@@ -24,18 +24,27 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 
 | Akcja | Efekt |
 |---|---|
-| Klik w nazwę tracka | ukryj / pokaż |
-| Prawy klik w nazwę | tylko ten track |
-| Najechanie na nazwę | wyróżnij track |
-| Ctrl + kółko myszy | przybliżanie w poziomie |
-| Dopasuj | cała sekwencja w oknie |
-| rozróżnij te same kolory | odcienie dla tracków o tym samym kolorze |
+| dwa palce na touchpadzie / kółko | przewijanie (Shift + kółko: w bok) |
+| szczypnięcie / Ctrl + kółko | zoom w obu kierunkach wokół kursora |
+| Ctrl + Shift + kółko / Alt + kółko | zoom tylko w poziomie / tylko w pionie |
+| przeciąganie siatki | przesuwanie |
+| przeciąganie linijki / klawiatury | zoom w poziomie / w pionie |
+| dwuklik / Dopasuj | cała sekwencja w oknie |
+| klik / prawy klik w nazwę tracka | ukryj-pokaż / tylko ten |
+| Transpozycje | tabela przesunięć każdego tracka, z ręczną poprawką |
+| rozróżnij te same kolory | ten sam kolor z MPC, inny wzór |
+
+## Wysokość dźwięku
+
+Nuty są rysowane tam, gdzie brzmią: zapis + transpozycja sekwencji, tracka, programu i keygroupu (także `coarseTune`).
+Ustawień oktaw i stroju wewnątrz wtyczek (Hype, Odyssey, Electric) nie da się wiarygodnie odczytać z pliku.
+Kilka tracków ma wartości zmierzone z eksportu audio wersji v-26 (po zmianie ustawień wtyczki mogą być nieaktualne). Tracki ze znakiem **?** są niesprawdzone: poprawkę w półtonach wpisuje się w tabeli **Transpozycje**.
 
 ## Ograniczenia
 
 - Niezapisane zmiany nie są widoczne.
 - Otwarcie starszego projektu bez zapisu jest wykrywane z listy ostatnich projektów MPC. Gdyby to nie zadziałało, wybierz projekt z listy **Projekt**.
-- Nuty są pokazane tak, jak zapisane (bez uwzględnienia transpozycji tracka i sekwencji).
+- Warstwy oktawowe w brzmieniu i pitch bend nie są rysowane.
 
 ## Pliki
 
