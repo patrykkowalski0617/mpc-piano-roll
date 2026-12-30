@@ -60,9 +60,10 @@ function readMap(){
 
 function propose(){
   const map=readMap();for(const k in map) map[k]=map[k].toLowerCase();
-  const dir=path.join(process.env.LOCALAPPDATA,'MPCPianoRoll');
+  // nie w AppData: aplikacja Claude ze Store moze takie zapisy przekierowac
+  const dir=path.join(require('os').homedir(),'.claude','skills','mpc-kolory');
   fs.mkdirSync(dir,{recursive:true});
-  fs.writeFileSync(path.join(dir,'kolory.json'),JSON.stringify({project:path.resolve(project),time:Date.now(),map}));
+  fs.writeFileSync(path.join(dir,'propozycja.json'),JSON.stringify({project:path.resolve(project),time:Date.now(),map}));
   console.log('Kolory pokazane w MPC Piano Roll ('+Object.keys(map).length+' trackow).');
 }
 

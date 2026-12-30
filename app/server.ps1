@@ -52,7 +52,7 @@ function Get-AppVersion {
 }
 
 # kolory zaproponowane przez skill (kolory.js proponuj) i stan kolorowania w tle
-$proposalFile = Join-Path $env:LOCALAPPDATA 'MPCPianoRoll\kolory.json'
+$proposalFile = Join-Path $env:USERPROFILE '.claude\skills\mpc-kolory\propozycja.json'
 function Get-Proposal {
     if (-not (Test-Path -LiteralPath $proposalFile)) { return $null }
     try { $p = Get-Content -LiteralPath $proposalFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
@@ -217,8 +217,7 @@ function Invoke-Post($ctx) {
         '/skill' {
             $name = [string]$ctx.Request.QueryString['name']
             if (-not (Get-Skills | Where-Object { $_.name -eq $name })) { Send-Text $ctx 'nie ma takiego skilla' 404; return }
-            $claude = Find-Claude
-            if (-not $claude) { Send-Text $ctx 'nie znalazlem Claude Code' 500; return }
+            $desktop = [string]$ctx.Request.QueryString['where'] -ne 'terminal'
             # skille powstaly w Cowork, wiec mowimy im, gdzie teraz dzialaja (bez cudzyslowow w tresci)
             $note = $(if ($name -eq 'mpc-kolory') { 'Uruchomienie z aplikacji MPC Piano Roll: kolory pokaz w niej komenda proponuj. ' }) + 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
                 'Oknem MPC nie sterujesz: gdy trzeba zapisac, wczytac albo wyeksportowac w MPC, popros o to uzytkownika. ' +
@@ -228,6 +227,14 @@ function Invoke-Post($ctx) {
                 'druga przy zamierzonej zmianie w muzyce (nowy track, edycja nut, brzmienia, aranzu), trzecia przy poprawce technicznej ' +
                 '(to, czego uzytkownik nie moze zrobic sam w MPC, np. kolory lub naprawa pliku). Nizsze liczby zeruj, nie zajmuj istniejacej nazwy, ' +
                 'w razie watpliwosci zapytaj.'
+            if ($desktop) {
+                # aplikacja Claude na pulpicie: link wpisuje polecenie w pole, wysyla je uzytkownik; modelu link nie przyjmuje
+                Start-Process ("claude://code/new?q=$([uri]::EscapeDataString("/$name Projekt: $path . $note"))" +
+                    "&folder=$([uri]::EscapeDataString([IO.Path]::GetDirectoryName($path)))")
+                Send-Text $ctx 'ok'; return
+            }
+            $claude = Find-Claude
+            if (-not $claude) { Send-Text $ctx 'nie znalazlem Claude Code' 500; return }
             $model = [string]$ctx.Request.QueryString['model']   # tylko znane nazwy; pusto = ustawienie Claude Code
             $flag = if (@('fable', 'opus', 'sonnet', 'haiku') -ccontains $model) { " --model $model" } else { '' }
             Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path . $note`"$flag" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
