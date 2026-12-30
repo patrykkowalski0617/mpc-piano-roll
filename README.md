@@ -26,7 +26,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 
 ### Numery wersji kopii
 
-`v-36.1.0` = duża.zmiana.poprawka (stare `v-36` to 36.0.0). Numer wybierasz obok przycisków zapisu.
+`v-36-1-0` = duża-zmiana-poprawka (stare `v-36` to 36-0-0; myślniki, bo MPC nie przyjmuje kropek). Numer wybierasz obok przycisków zapisu.
 
 | Liczba | Kiedy |
 |---|---|

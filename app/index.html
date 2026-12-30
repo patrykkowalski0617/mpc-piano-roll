@@ -361,7 +361,7 @@ async function versions(){
   try{
     const v=await (await fetch('/versions?id='+shownId,{cache:'no-store'})).json();
     const sel=$('bump'),keep=sel.value||'minor';
-    sel.replaceChildren(...BUMPS.map(([k,label])=>new Option((v[k].match(/v-?(\d+(\.\d+){0,2})/i)?.[0]||v[k])+' – '+label,k)));
+    sel.replaceChildren(...BUMPS.map(([k,label])=>new Option((v[k].match(/v-?(\d+(-\d+){0,2})/i)?.[0]||v[k])+' – '+label,k)));
     sel.value=keep;
   }catch{}
 }
