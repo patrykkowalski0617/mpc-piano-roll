@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>MPC Piano Roll</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#16171a;color:#ddd;font:13px Segoe UI,system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#1f2024;flex-wrap:wrap}
+select,button{background:#2b2d33;color:#ddd;border:1px solid #3b3e46;border-radius:4px;padding:3px 7px;font:inherit}
+#status{color:#999;margin-left:auto}
+#legend{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px;background:#1b1c20;max-height:80px;overflow:auto}
+.chip{cursor:pointer;padding:1px 8px;border-radius:10px;border:1px solid #444;user-select:none;white-space:nowrap}
+.chip i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.chip.off{opacity:.35;text-decoration:line-through}
+#wrap{flex:1;position:relative;min-height:0}
+#scroll{position:absolute;inset:0;overflow:auto}
+canvas{position:absolute;left:0;top:0;pointer-events:none}
+#tip{position:fixed;display:none;background:#000d;border:1px solid #555;border-radius:4px;padding:5px 8px;pointer-events:none;white-space:pre;z-index:5}
+</style></head><body>
+<header>
+ <b id="title">MPC Piano Roll</b>
+ <label>Projekt <select id="proj"></select></label>
+ <label>Sekwencja <select id="seq"></select></label>
+ <button id="fit" title="Cała sekwencja w oknie">Dopasuj</button>
+ <label><input type="checkbox" id="distinct"> rozróżnij te same kolory</label>
+ <span id="status">Łączenie…</span>
+</header>
+<div id="legend"></div>
+<div id="wrap"><div id="scroll"><div id="space"></div></div><canvas id="cv"></canvas></div>
+<div id="tip"></div>
+<script>
+const $=id=>document.getElementById(id);
+const KEYW=48,RULER=26,BAR=3840;
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName=n=>NAMES[n%12]+(Math.floor(n/12)-2);   // numeracja jak w MPC: 60 = C3
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let model=null,loadedKey='',chosenProj='',chosenSeq='',pxq=0,rowH=12,lo=36,hi=84,hidden=new Set(),hover=null,hoverTrack=null,rects=[],busy=false,lastName='';
+
+function parseProject(text){
+  const d=JSON.parse(text.slice(text.indexOf('{'))).data;
+  const tracks=[];
+  for(const t of d.tracks){
+    const p=t.program||{};
+    if(p.type!==1&&p.type!==3) continue;                              // tylko keygroup i plugin
+    const plug=p.plugin?.plugin?.description?.name||'';
+    if(/^DrumSynth/i.test(plug)) continue;                            // perkusyjne pluginy
+    tracks.push({name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
+      muted:!!(t.mute||p.mixable?.mute),kind:p.type===1?'keygroup':plug||'plugin'});
+  }
+  const byName=new Map(tracks.map(t=>[t.name,t]));
+  const seqs=d.sequences.map(s=>{
+    const v=s.value,len=v.lengthPulses||v.lengthBars*BAR,notes=[];
+    for(const map of v.trackClipMaps) for(const c of map){
+      if(!byName.has(c.key)) continue;
+      const cl=c.value,start=cl.startPulses||0,clen=(cl.endPulses??len)-start;
+      const rep=cl.loop&&clen>0&&clen<len;
+      for(const e of cl.eventList?.events||[]){
+        if(!e.note||e.type!==3||e.muted) continue;
+        if(rep&&(e.time<start||e.time>=start+clen)) continue;
+        for(let at=rep?e.time-start:e.time;at<len;at+=rep?clen:len)
+          notes.push({t:c.key,n:e.note.note,s:at,e:Math.min(len,at+e.note.length),v:e.note.velocity});
+      }
+    }
+    const loc=v.locators,marks=[];
+    loc?.positions?.forEach((p,i)=>{if(p.bar>=0)marks.push({bar:p.bar,name:loc.names[i]||String(i+1)})});
+    return {key:s.key,name:v.name,len,bpm:v.bpm,notes,marks};
+  });
+  return {tracks,seqs,current:d.currentSequence};
+}
+
+const seq=()=>model.seqs.find(s=>String(s.key)===chosenSeq)||model.seqs.find(s=>s.key===model.current)||model.seqs[0];
+function colourOf(name){
+  const t=model.tracks.find(x=>x.name===name);
+  if(!$('distinct').checked) return t.colour;
+  const same=model.tracks.filter(x=>x.colour===t.colour),i=same.indexOf(t);
+  if(!i) return t.colour;
+  const mix=i%2?255:0,a=Math.min(.7,.3*Math.ceil(i/2));
+  return '#'+[1,3,5].map(k=>Math.round(parseInt(t.colour.slice(k,k+2),16)*(1-a)+mix*a).toString(16).padStart(2,'0')).join('');
+}
+
+// nuty o tej samej wysokosci, ktore sie nakladaja, dziela wiersz na pasy
+function layout(){
+  const s=seq(),byPitch={};
+  for(const n of s.notes) if(!hidden.has(n.t)) (byPitch[n.n]??=[]).push(n);
+  for(const list of Object.values(byPitch)){
+    list.sort((a,b)=>a.s-b.s||a.e-b.e);
+    let group=[],ends=[],gEnd=-1;
+    const close=()=>{for(const n of group)n.lanes=ends.length;group=[];ends=[]};
+    for(const n of list){
+      if(n.s>=gEnd) close();
+      let i=ends.findIndex(e=>e<=n.s); if(i<0){i=ends.length;ends.push(0)}
+      ends[i]=n.e;n.lane=i;group.push(n);gEnd=Math.max(gEnd,n.e);
+    }
+    close();
+  }
+  return byPitch;
+}
+let pitches={};
+function refresh(refit){
+  if(!model) return;
+  const s=seq();pitches=layout();
+  const ns=s.notes.map(n=>n.n);
+  lo=ns.length?Math.max(0,ns.reduce((a,b)=>Math.min(a,b))-2):36;
+  hi=ns.length?Math.min(127,ns.reduce((a,b)=>Math.max(a,b))+2):84;
+  const sc=$('scroll');
+  rowH=Math.max(7,Math.min(22,(sc.clientHeight-RULER-16)/(hi-lo+1)));
+  if(refit||!pxq) pxq=Math.max(.001,(sc.clientWidth-KEYW-16)/s.len);
+  size();legend();draw();
+}
+function size(){const s=seq();$('space').style.width=KEYW+s.len*pxq+'px';$('space').style.height=RULER+(hi-lo+1)*rowH+'px'}
+
+function legend(){
+  const s=seq(),count={};for(const n of s.notes)count[n.t]=(count[n.t]||0)+1;
+  $('legend').replaceChildren(...model.tracks.filter(t=>count[t.name]).map(t=>{
+    const c=document.createElement('span');c.className='chip'+(hidden.has(t.name)?' off':'');
+    const i=document.createElement('i');i.style.background=colourOf(t.name);
+    c.append(i,t.name+(t.muted?' (mute)':''));
+    c.title=t.kind+' · '+count[t.name]+' nut\nklik: ukryj/pokaż · prawy klik: tylko ten';
+    c.onclick=()=>{hidden.has(t.name)?hidden.delete(t.name):hidden.add(t.name);saveHidden();hoverTrack=null;refresh()};
+    c.oncontextmenu=ev=>{ev.preventDefault();const others=model.tracks.map(x=>x.name).filter(x=>x!==t.name);
+      const solo=!hidden.has(t.name)&&others.every(x=>hidden.has(x));hidden=new Set(solo?[]:others);saveHidden();refresh()};
+    c.onmouseenter=()=>{hoverTrack=t.name;draw()};c.onmouseleave=()=>{hoverTrack=null;draw()};
+    return c;
+  }));
+}
+const saveHidden=()=>store.set('hidden:'+lastName,[...hidden]);
+
+function draw(){
+  if(!model) return;
+  const s=seq(),sc=$('scroll'),cv=$('cv'),W=sc.clientWidth,H=sc.clientHeight,r=devicePixelRatio||1;
+  cv.width=W*r;cv.height=H*r;cv.style.width=W+'px';cv.style.height=H+'px';
+  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);
+  const sx=sc.scrollLeft,sy=sc.scrollTop,X=p=>KEYW+p*pxq-sx,Y=n=>RULER+(hi-n)*rowH-sy;
+  g.fillStyle='#1a1b1f';g.fillRect(0,0,W,H);
+  for(let n=lo;n<=hi;n++){
+    if([1,3,6,8,10].includes(n%12)){g.fillStyle='#151619';g.fillRect(0,Y(n),W,rowH)}
+    g.fillStyle=n%12===0?'#4a4d57':'#24262b';g.fillRect(0,Y(n)+rowH-1,W,1);
+  }
+  const step=BAR*pxq>90?960:BAR*pxq>14?BAR:BAR*4;
+  for(let p=0;p<=s.len;p+=step){const x=X(p);if(x<KEYW||x>W)continue;g.fillStyle=p%(BAR*4)===0?'#5a5e69':p%BAR===0?'#3a3d45':'#292b31';g.fillRect(x,RULER,1,H)}
+  rects=[];
+  for(const list of Object.values(pitches)) for(const n of list){
+    const x=X(n.s),w=Math.max(2,(n.e-n.s)*pxq-1);if(x+w<KEYW||x>W)continue;
+    const h=(rowH-1)/n.lanes,y=Y(n.n)+n.lane*h;if(y+h<RULER||y>H)continue;
+    const t=model.tracks.find(q=>q.name===n.t);
+    g.globalAlpha=hoverTrack&&hoverTrack!==n.t?.12:t.muted?.35:.5+.5*n.v;
+    g.fillStyle=colourOf(n.t);g.fillRect(x,y,w,Math.max(1,h-.5));
+    if(n===hover){g.globalAlpha=1;g.strokeStyle='#fff';g.strokeRect(x-.5,y-.5,w+1,h+.5)}
+    rects.push({x,y,w,h,n});
+  }
+  g.globalAlpha=1;
+  g.fillStyle='#1f2024';g.fillRect(0,0,W,RULER);
+  g.font='11px Segoe UI,sans-serif';g.textBaseline='middle';
+  const every=Math.max(1,Math.ceil(28/(BAR*pxq)));
+  for(let b=0;b*BAR<s.len;b+=every){const x=X(b*BAR);if(x>=KEYW-1&&x<W){g.fillStyle='#aaa';g.fillText(b+1,x+3,18)}}
+  for(const m of s.marks){const x=X(m.bar*BAR);if(x>=KEYW&&x<W){g.fillStyle='#e8a33d';g.fillRect(x,0,2,RULER);g.fillText(m.name,x+4,7)}}
+  g.fillStyle='#ddd';g.fillRect(0,RULER,KEYW,H);
+  for(let n=lo;n<=hi;n++){
+    if([1,3,6,8,10].includes(n%12)){g.fillStyle='#222';g.fillRect(0,Y(n),KEYW*.65,rowH)}
+    g.fillStyle='#999';g.fillRect(0,Y(n)+rowH-1,KEYW,1);
+    if(n%12===0){g.fillStyle='#000';g.fillText(noteName(n),KEYW-22,Y(n)+rowH/2)}
+  }
+  g.fillStyle='#1f2024';g.fillRect(0,0,KEYW,RULER);
+}
+
+const sc=$('scroll');
+sc.onscroll=draw;
+sc.addEventListener('wheel',ev=>{
+  if(!model||!ev.ctrlKey) return;ev.preventDefault();
+  const x=ev.clientX-sc.getBoundingClientRect().left-KEYW,at=(sc.scrollLeft+x)/pxq;
+  pxq=Math.max((sc.clientWidth-KEYW-16)/seq().len,Math.min(.6,pxq*(ev.deltaY<0?1.2:1/1.2)));
+  size();sc.scrollLeft=at*pxq-x;draw();
+},{passive:false});
+sc.onmousemove=ev=>{
+  const b=$('cv').getBoundingClientRect(),x=ev.clientX-b.left,y=ev.clientY-b.top;
+  const hit=x>KEYW&&y>RULER?rects.findLast(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h):null;
+  const n=hit?.n||null,tip=$('tip');
+  if(n!==hover){hover=n;draw()}
+  if(!n){tip.style.display='none';return}
+  tip.textContent=`${n.t}\n${noteName(n.n)}   takt ${Math.floor(n.s/BAR)+1}.${Math.floor(n.s%BAR/960)+1}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`;
+  tip.style.display='block';tip.style.left=Math.min(ev.clientX+12,innerWidth-200)+'px';tip.style.top=Math.min(ev.clientY+12,innerHeight-70)+'px';
+};
+sc.onmouseleave=()=>{$('tip').style.display='none';hover=null;draw()};
+$('fit').onclick=()=>{refresh(true);sc.scrollLeft=0};
+$('distinct').checked=store.get('distinct',false);
+$('distinct').onchange=()=>{store.set('distinct',$('distinct').checked);if(model){legend();draw()}};
+$('seq').onchange=()=>{chosenSeq=$('seq').value;hover=null;refresh(true)};
+$('proj').onchange=()=>{chosenProj=$('proj').value;chosenSeq='';tick()};
+new ResizeObserver(()=>refresh()).observe($('wrap'));
+
+function options(sel,list,value){
+  const sig=JSON.stringify(list);
+  if(sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.replaceChildren(...list.map(([v,t])=>new Option(t,v)))}
+  sel.value=value;
+}
+async function tick(){
+  if(busy) return;busy=true;
+  try{
+    const st=await (await fetch('/state',{cache:'no-store'})).json();
+    const list=[].concat(st.projects||[]);
+    options($('proj'),[['','Automatycznie (bieżący)'],...list.map(p=>[p.id,p.name])],chosenProj);
+    const p=list.find(x=>x.id===(chosenProj||st.current));
+    if(!p){$('status').textContent='Nie znaleziono projektu – zapisz go w MPC';return}
+    const key=p.id+'|'+p.mtime;
+    if(key!==loadedKey){
+      $('status').textContent='Wczytuję '+p.name+'…';
+      const res=await fetch('/project?id='+p.id,{cache:'no-store'});
+      if(!res.ok) throw new Error('odczyt pliku');
+      const text=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+      const next=parseProject(text);           // blad (plik w trakcie zapisu) = ponowna proba za chwile
+      const fresh=p.name!==lastName,prevCur=model?.current;
+      model=next;loadedKey=key;lastName=p.name;hover=null;
+      if(fresh){hidden=new Set(store.get('hidden:'+p.name,[]));chosenSeq=''}
+      if(prevCur!==next.current) chosenSeq='';
+      options($('seq'),next.seqs.map(s=>[String(s.key),s.name]),String(seq().key));
+      refresh(fresh);
+      document.title=p.name+' – Piano Roll';$('title').textContent=p.name;
+    }
+    const when=new Date(p.mtime).toLocaleString('pl-PL',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+    $('status').textContent='Zapis: '+when+(st.mpc?'':' · MPC 3 zamknięte');
+  }catch(err){$('status').textContent='Brak połączenia lub błąd odczytu ('+err.message+') – ponawiam'}
+  finally{busy=false}
+}
+tick();setInterval(tick,1500);
+</script></body></html>
