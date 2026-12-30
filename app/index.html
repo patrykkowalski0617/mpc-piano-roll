@@ -728,7 +728,7 @@ async function tick(){
       options($('seq'),next.seqs.map(s=>[String(s.key),s.name]),String(seq().key));
       loadLoop();
       refresh(fresh);skillsPanel();$('bump').value='minor';versions();
-      document.title=p.name+' – Piano Roll';
+      document.title=p.name+' – MPC Piano Roll v__VERSION__';
     }
     const when=new Date(p.mtime).toLocaleString('pl-PL',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
     if(Date.now()>noteUntil) $('status').textContent='Zapis: '+when+(st.mpc?'':' · MPC 3 zamknięte');
