@@ -13,11 +13,11 @@ const mutedTracks=()=>Object.fromEntries((model?.tracks||[]).filter(t=>isMuted(t
 function resetHistory(){undoStack=[];redoStack=[];selected=null;picked.clear();Player.stop();playPos=0;buttons()}
 function buttons(){
   $('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;
-  $('export').disabled=$('discard').disabled=$('save').disabled=!changed();
+  $('discard').disabled=$('save').disabled=!changed();
+  $('export').disabled=!model||(!changed()&&!($('withmute').checked&&Object.keys(mutedTracks()).length));
   if($('save').disabled) disarm();
   $('loop').setAttribute('aria-pressed',loop.on);
-  $('exportmute').disabled=!model||(!changed()&&!Object.keys(mutedTracks()).length);
-  const p=$('play'),label=Player.on?'Zatrzymaj':'Graj';
+    const p=$('play'),label=Player.on?'Zatrzymaj':'Graj';
   p.setAttribute('aria-label',label);p.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(Player.on?'M5 5h14v14H5z':'M6 4l14 8-14 8z')+'"/></svg>';
 }
 const snap=p=>{const q=+$('snap').value;return Math.round(p/q)*q};
@@ -450,7 +450,7 @@ async function saveHere(){
   }catch(e){say('Zapis nieudany: '+e.message);buttons()}
 }
 async function exportCopy(mutes){
-  $('export').disabled=$('exportmute').disabled=true;say('Zapisuję kopię…');
+  $('export').disabled=true;say('Zapisuję kopię…');
   try{
     let text=Music.writeNotes(shownText,mutes?model.data:withoutMutes(model.data));
     if(mutes) text=Music.writeMutes(text,mutedTracks());
@@ -461,7 +461,7 @@ async function exportCopy(mutes){
   }catch(e){say('Kopia nieudana: '+e.message)}
   buttons();
 }
-$('save').onclick=saveHere;$('export').onclick=()=>exportCopy(false);$('exportmute').onclick=()=>exportCopy(true);
+$('save').onclick=saveHere;$('export').onclick=()=>exportCopy($('withmute').checked);$('withmute').onchange=buttons;
 addEventListener('keydown',ev=>{
   if(!model||ev.target.matches('input,select')) return;
   const k=ev.key.toLowerCase();

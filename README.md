@@ -2,7 +2,7 @@
 
 Wszystkie tracki projektu **Akai MPC 3** na jednym piano rollu, w kolorach tracków z MPC. MPC 3 pokazuje w edytorze jeden track naraz, a tu widać całą harmonię, akordy, skalę i rejestry razem.
 
-Oryginalnych projektów `.xpj` i ustawień MPC 3 narzędzie **nigdy nie zmienia**. Zmiany (nuty, kolory) zapisuje tylko jako **nową kopię** projektu. Działa lokalnie (`localhost`).
+Zmiany (nuty, kolory) narzędzie zapisuje jako **nową kopię** projektu; plik nadpisuje tylko na wyraźne „Zapisz w tym pliku” (z kopią zapasową). Ustawień MPC 3 nie zmienia. Działa lokalnie (`localhost`).
 
 ## Instalacja (Windows)
 
@@ -21,7 +21,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 - Widok odświeża się po każdym **Save** (z MPC One lub z MPC 3). Dopóki masz niezapisane zmiany, nie przeładowuje się sam.
 - Lista pokazuje tracki z numerem z MPC i ikoną typu; przełączniki **Melodyczne** / **Rytmiczne**. Perkusja ma własne wiersze pod nutami.
 - Nad siatką akordy takt po takcie; przycisk z tonacją otwiera skalę, wszystkie akordy i odstępstwa.
-- Kopie to nowe pliki obok oryginału (z `_[ProjectData]`): **Kopia: tylko nuty** (mute jak w projekcie), **Kopia: nuty i mute**. Kolory zmienia skill **Kolory**.
+- **Zapisz kopię** tworzy nową wersję obok oryginału (z `_[ProjectData]`): nuty, bend i kolory; wyciszenia tylko po zaznaczeniu „z wyciszeniami”.
 - Wyciszone nuty są blade i nie grają. Pod każdym trackiem pasek pokazuje poziom dźwięku.
 
 ### Numery wersji kopii
@@ -44,7 +44,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | dwuklik / Dopasuj | cała sekwencja w oknie |
 | klik w nazwę tracka | tylko ten track i rysowanie w nim (drugi klik: wszystkie) |
 | oko / prawy klik w tracku | ukryj-pokaż |
-| M / S przy tracku | mute / solo (dowolnie wiele); tylko w podglądzie, nie trafia do kopii |
+| M / S przy tracku | mute / solo (dowolnie wiele); do kopii trafia mute, gdy zaznaczone „z wyciszeniami” |
 | Czyść solo / Czyść mute | wyłącza wszystkie sola / muty (także te z projektu) |
 | przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość (Alt: bez siatki) |
 | V lub Shift + przeciągnięcie / Shift + klik | zaznaczanie wielu nut (tylko w edytowanym tracku) |

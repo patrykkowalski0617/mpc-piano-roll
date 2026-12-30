@@ -118,11 +118,28 @@ function Send-Bytes($ctx, [byte[]]$bytes, [string]$type, [int]$code = 200) {
 }
 
 # --- skille: otwieraja interaktywne Claude Code, niczego nie robia same ---
+# synchronizacja z claude.ai trzyma stare wydania wtyczek w folderach nazwa~g2, nazwa~g3;
+# aktualne jest to z manifest.json (a gdy go brak: najwyzszy numer)
+function Get-SkillFiles {
+    foreach ($bucket in Get-ChildItem "$env:USERPROFILE\.claude\plugins\synced\*" -Directory -ErrorAction SilentlyContinue) {
+        $current = @{}
+        try {
+            $manifest = Get-Content -LiteralPath (Join-Path $bucket.FullName 'manifest.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+            foreach ($p in $manifest.plugins) { $current[$p.name] = if ($p.generation -gt 1) { "$($p.name)~g$($p.generation)" } else { $p.name } }
+        } catch {
+            Get-ChildItem -LiteralPath $bucket.FullName -Directory | Sort-Object { [int]($_.Name -replace '^.*~g|^\D.*$', '0') } |
+                ForEach-Object { $current[($_.Name -replace '~g\d+$', '')] = $_.Name }
+        }
+        foreach ($folder in $current.Values) { Get-ChildItem (Join-Path $bucket.FullName "$folder\skills\*\SKILL.md") -ErrorAction SilentlyContinue }
+    }
+    Get-ChildItem "$env:USERPROFILE\.claude\skills\*\SKILL.md" -ErrorAction SilentlyContinue
+}
+
 function Get-Skills {
-    Get-ChildItem "$env:USERPROFILE\.claude\plugins\synced\*\*\skills\*\SKILL.md", "$env:USERPROFILE\.claude\skills\*\SKILL.md" -ErrorAction SilentlyContinue |
+    Get-SkillFiles |
         Where-Object { $_.Directory.Name -match '^(mpc-|voice-leading)' } | ForEach-Object {
             $skill = $_.Directory.Name
-            $plugin = $_.Directory.Parent.Parent.Name
+            $plugin = $_.Directory.Parent.Parent.Name -replace '~g\d+$', ''
             $full = if ($_.FullName -like '*\plugins\synced\*') { "${plugin}:$skill" } else { $skill }   # wlasne skille bez prefiksu
             $desc = ''
             $line = Get-Content -LiteralPath $_.FullName -Encoding UTF8 -TotalCount 10 | Where-Object { $_ -match '^description:' } | Select-Object -First 1

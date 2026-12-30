@@ -11,7 +11,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .group{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;min-width:0}
 .group.end{margin-left:auto}
 .group.tools{flex-basis:100%}
-.gridsel{margin-left:var(--s4)}
+
 #snap{width:128px}
 #ver{color:var(--muted);font-variant-numeric:tabular-nums}
 label{display:flex;gap:var(--s2);align-items:center}
@@ -31,10 +31,13 @@ header :is(select,button){height:40px}
 header :is(#undo,#redo,#fit,#tracksbtn){width:40px}
 #bump{width:200px}
 #save{width:184px}#save.armed{border-color:var(--mute);color:var(--mute)}
-#exportmute:not(:disabled){background:var(--accent);border-color:var(--accent);color:#111}
+#export:not(:disabled){background:var(--accent);border-color:var(--accent);color:#111}
 #keyname{width:160px;overflow:hidden;text-overflow:ellipsis;color:var(--accent)}
 #status,#armed{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
-#status{width:44ch}#armed{width:32ch}
+#status{flex:1 1 0;min-width:120px}#armed{width:24ch}
+.sep{width:1px;align-self:stretch;background:var(--line)}
+#mutelabel{display:flex;align-items:center;gap:var(--s2);white-space:nowrap}
+#export{width:136px}
 main{flex:1;display:flex;min-height:0;position:relative}
 #side{width:320px;flex-shrink:0;display:flex;flex-direction:column;background:#1b1c20;border-right:1px solid var(--line);min-height:0}
 .filters{display:flex;gap:var(--s2);padding:var(--s2) var(--s3)}
@@ -98,7 +101,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
  header #keyname{flex:1;min-width:0}
  #play,#restart,#loop{width:48px}
  .gridsel{margin-left:0}#snap{width:96px}
- #fit{display:none}
+ #fit,#ver{display:none}
  .group.tools{flex-wrap:nowrap;overflow-x:auto}.group.tools>*{flex-shrink:0}
  #proj{width:184px}#seq{width:96px}
  #armed{display:none}
@@ -117,6 +120,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   <button id="loop" aria-pressed="false" aria-label="Pętla" title="Pętla (L). Zakres zaznaczasz, przeciągając po pasku z numerami taktów."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
  </div>
  <div class="group end">
+  <span id="ver" title="Zbudowana __APP_VERSION__">MPC Piano Roll v__VERSION__</span>
   <button data-panel="harm" id="keyname" title="Akordy i skala">Akordy i skala</button>
   <button data-panel="trans">Transpozycje</button>
   <button data-panel="skills">Skille</button>
@@ -128,11 +132,14 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   <button data-tool="mute" aria-pressed="false" title="Wyciszanie nut (N): zaznacz prostokątem nuty uzbrojonego tracka">Mute</button>
   <button data-tool="unmute" aria-pressed="false" title="Przywracanie nut (U): zaznacz prostokątem nuty uzbrojonego tracka">Unmute</button>
   <button data-tool="bend" aria-pressed="false" title="Pitch bend (P): przeciągnij po nucie uzbrojonego tracka w górę lub w dół; prawy przycisk zeruje">Bend</button>
+  <span class="sep" aria-hidden="true"></span>
   <label class="gridsel">Siatka <select id="snap" title="Siatka jak Timing Correct w MPC; T = triole"><option value="3840">1/1</option><option value="2560">1/1T</option><option value="1920">1/2</option><option value="1280">1/2T</option><option value="960">1/4</option><option value="640">1/4T</option><option value="480">1/8</option><option value="320">1/8T</option><option value="240" selected>1/16</option><option value="160">1/16T</option><option value="120">1/32</option><option value="80">1/32T</option><option value="60">1/64</option><option value="40">1/64T</option><option value="1">bez siatki</option></select></label>
   <button id="quantize" title="Przesuwa początki zaznaczonych nut na siatkę (Q)">Do siatki</button>
+  <span class="sep" aria-hidden="true"></span>
   <button id="copy" title="Kopiuje zaznaczone nuty (Ctrl+C)" disabled>Kopiuj</button>
   <button id="paste" title="Wkleja skopiowane nuty zaraz za oryginałem; Ctrl+V wkleja w miejscu kursora" disabled>Wklej</button>
   <button id="clear" title="Usuwa zaznaczone nuty (Delete)" disabled>Wyczyść</button>
+  <span class="sep" aria-hidden="true"></span>
   <button id="undo" title="Cofnij (Ctrl+Z)" aria-label="Cofnij">↶</button>
   <button id="redo" title="Ponów (Ctrl+Y)" aria-label="Ponów">↷</button>
   <button id="fit" title="Cała sekwencja w oknie (dwuklik w siatkę)" aria-label="Dopasuj">⤢</button>
@@ -164,13 +171,12 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 <footer>
  <span id="status">Łączenie…</span>
  <span id="armed"></span>
- <span id="ver" title="Zbudowana __APP_VERSION__">MPC Piano Roll v__VERSION__</span>
  <div class="group end">
   <button id="discard" title="Porzuca niezapisane zmiany i wczytuje plik od nowa">Odrzuć zmiany</button>
-  <select id="bump" aria-label="Numer wersji kopii" title="Zostaw „auto”: edycja nut albo mute podbija środkową liczbę, same kolory ostatnią. Dużą przebudowę (pierwsza liczba) wskazujesz ręcznie."></select>
   <button id="save" title="Zapisuje nuty, bend i kolory w otwartym pliku, bez tworzenia nowej wersji. Poprzednia zawartość trafia do kopii zapasowej. Potem wczytaj projekt w MPC od nowa." disabled>Zapisz w tym pliku</button>
-  <button id="export" title="Kopia projektu ze zmianami nut i bendu. Wyciszenia nut i tracków zostają takie, jak w projekcie MPC.">Kopia: nuty i kolory</button>
-  <button id="exportmute" title="Kopia projektu ze zmianami nut i bendu oraz z wyciszeniami nut i tracków ustawionymi tutaj (solo nie jest zapisywane).">Kopia: z mute</button>
+  <label id="mutelabel" title="Kopia dostanie też wyciszenia nut i tracków ustawione tutaj (bez solo). Bez zaznaczenia zostają takie, jak w projekcie MPC."><input type="checkbox" id="withmute"> z wyciszeniami</label>
+  <select id="bump" aria-label="Numer wersji kopii" title="Zostaw „auto”: edycja nut albo mute podbija środkową liczbę, same kolory ostatnią. Dużą przebudowę (pierwsza liczba) wskazujesz ręcznie."></select>
+  <button id="export" title="Nowa wersja projektu ze zmianami nut, bendu i kolorów. Oryginał zostaje." disabled>Zapisz kopię</button>
  </div>
 </footer>
 <div id="tip"></div>
@@ -523,7 +529,7 @@ function legend(){
   }));
   list.scrollTop=top;
   $('clearsolo').disabled=!solos.size;$('clearmute').disabled=!model.tracks.some(isMuted);
-  $('armed').textContent=armed?'Rysujesz w: '+armed:'Kliknij track, by w nim rysować';
+  $('armed').textContent=armed?'Edytujesz: '+armed:'Kliknij nazwę tracka';
   $('armed').title=$('armed').textContent;
 }
 function setColour(name,value){
@@ -538,7 +544,9 @@ function closePicker(focus){
   if(focus) [...document.querySelectorAll('.swatch')].find(b=>b.title==='Kolor: '+p.dataset.track)?.focus();
 }
 function openPicker(t,from){
-  const p=$('picker');p.dataset.track=t.name;
+  const p=$('picker');
+  if(!p.hidden&&p.dataset.track===t.name){closePicker();return}   // drugi klik w ten sam kwadrat zamyka
+  p.dataset.track=t.name;
   const pick=value=>{p.hidden=false;closePicker(true);setColour(t.name,value)};
   const grid=el('div',null,'colours');
   grid.append(...MPC_COLOURS.map(c=>{
@@ -555,7 +563,16 @@ function openPicker(t,from){
   grid.querySelector('[aria-pressed=true]')?.focus();
 }
 addEventListener('pointerdown',ev=>{if(!ev.target.closest('#picker,.swatch')) closePicker()});
-addEventListener('keydown',ev=>{if(ev.key==='Escape') closePicker(true)});
+addEventListener('keydown',ev=>{
+  if(ev.key!=='Escape') return;
+  if(!$('picker').hidden){ev.stopImmediatePropagation();closePicker(true)}
+  else if(!document.querySelector('[data-panel][aria-expanded=true]')&&(picked.size||selected)){picked.clear();selected=null;draw()}
+});
+// klik obok otwartego panelu zamyka go
+addEventListener('pointerdown',ev=>{
+  const b=document.querySelector('[data-panel][aria-expanded=true]');
+  if(b&&!ev.target.closest('.panel,[data-panel]')) showPanel(b.dataset.panel);
+});
 // wynik skilla mpc-kolory: kolory od razu widac, do pliku trafiaja dopiero z kopia
 function colourResult(st){
   const c=st.colours;
@@ -812,7 +829,7 @@ async function tick(){
   }catch(err){$('status').textContent='Brak połączenia lub błąd odczytu ('+err.message+') – ponawiam'}
   finally{busy=false}
 }
-skillList=store.get('skills',null);loadSkills();
-tick();setInterval(tick,1500);
+skillList=store.get('skills',null);
+tick().then(loadSkills);setInterval(tick,1500);
 </script>
 <script src="editor.js"></script></body></html>
