@@ -54,7 +54,6 @@ Kilka tracków ma wartości zmierzone z eksportu audio wersji v-26 (po zmianie u
 | `app/index.html` | piano roll |
 | `app/run.vbs` | uruchamia serwer bez okna konsoli |
 | `INSTALUJ.bat` | kopiuje program do `%LOCALAPPDATA%\MPCPianoRoll`, dodaje autostart i skrót |
-| `URUCHOM-WSZYSTKO.bat` | instaluje i wysyła ten folder do repozytorium |
 
 ## Wymagania
 
