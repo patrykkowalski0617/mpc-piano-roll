@@ -174,20 +174,24 @@ function parseProject(text){
 }
 function buildModel(d){
   const tracks=[];let num=0;
+  const sends=new Map((d.midiSendDestinations?.destinations||[]).map(x=>[x.key,x.value]));
   for(const t of d.tracks){
-    const p=t.program||{};
-    if(p.type>=7) continue;                                           // returny, submiksy, wyjscia
+    const own=t.program||{};
+    if(own.type>=7) continue;                                         // returny, submiksy, wyjscia
+    // track MIDI brzmi instrumentem tracka, do ktorego jest wyslany
+    const target=own.type===4&&d.tracks.find(x=>x.name===sends.get(t.name)&&x.program),sound=target?target.name:t.name;
+    const p=target?target.program:own;
     num++;                                                            // numer jak na liscie tracków w MPC
     const plug=p.type===3?p.plugin?.plugin?.description?.name||'':'';
     const rhythm=p.type===0||/^DrumSynth/i.test(plug);
-    const type=KINDS[p.type]||'midi';
+    const type=KINDS[own.type]||'midi';
     const preset=p.plugin?.presetName||p.plugin?.plugin?.presetName||'';
     const state=p.plugin?.plugin?.state||p.plugin?.state||'';
     const key=[t.name,p.type===1?'keygroup':plug,preset].join('|');
     const auto=p.type===3&&!rhythm?Music.pluginShift(plug,state):{st:0,why:''},fx=rhythm?[]:Music.pitchEffects(p);
-    tracks.push({idx:d.tracks.indexOf(t),name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
-      muted:!!(t.mute||p.mixable?.mute),kind:p.type===3?plug||'plugin':type,preset,prog:p,num,type,rhythm,
-      base:rhythm?0:(t.transposition||0)+(p.transpose||0)+(p.type===1?(p.keygroup?.transpose||0):0),
+    tracks.push({idx:d.tracks.indexOf(t),sound,name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
+      muted:!!(t.mute||own.mixable?.mute),kind:p.type===3?plug||'plugin':type,preset,prog:p,num,type,rhythm,
+      base:rhythm?0:(t.transposition||0)+(own.transpose||0)+(target?p.transpose||0:0)+(p.type===1?(p.keygroup?.transpose||0):0),
       fixKey:key+'|'+(auto?auto.st:''),auto,fx});
   }
   const byName=new Map(tracks.map(t=>[t.name,t]));
@@ -211,7 +215,17 @@ function buildModel(d){
     }
     const loc=v.locators,marks=[];
     loc?.positions?.forEach((p,i)=>{if(p.bar>=0)marks.push({bar:p.bar,name:loc.names[i]||String(i+1)})});
-    return {key:s.key,name:v.name,len,bpm:v.bpm,notes,marks,loopStart:v.loopStartPulses||0,loopEnd:v.loopEndPulses||len,loopOn:!!v.loop};
+    const audio=[];
+    for(const map of v.trackClipMaps) for(const c of map){
+      if(!byName.has(c.key)||!c.value.eventList) continue;
+      const cl=c.value,start=cl.startPulses||0,clen=(cl.endPulses??len)-start,rep=cl.loop&&clen>0&&clen<len;
+      for(const e of cl.eventList.events){
+        const x=e.audio;if(e.type!==4||!x||e.muted||x.mute||!x.sample?.path||(rep&&(e.time<start||e.time>=start+clen))) continue;
+        for(let at=rep?e.time-start:e.time;at<len;at+=rep?clen:len)
+          audio.push({t:c.key,s:at,e:Math.min(len,at+(x.length||len)),file:x.sample.path,from:x.sliceStart||0,to:x.sliceEnd||0});
+      }
+    }
+    return {key:s.key,name:v.name,len,bpm:v.bpm,notes,audio,marks,loopStart:v.loopStartPulses||0,loopEnd:v.loopEndPulses||len,loopOn:!!v.loop};
   });
   return {tracks,seqs,current:d.currentSequence,data:d};
 }
@@ -237,7 +251,7 @@ function bendPoints(events,start,clen,rep,len){
   return by;
 }
 // zakres bendu: z keygroupu, dla wtyczek domyslnie 2 poltony; mozna poprawic w "Transpozycje"
-const rangeOf=t=>{const own=bendFix[t.fixKey],kg=t.type==='keygroup'?t.prog.keygroup:null;
+const rangeOf=t=>{const own=bendFix[t.fixKey],kg=t.prog.type===1?t.prog.keygroup:null;
   return own!=null?[own,own]:[kg?.pitchBendPositiveRange??2,kg?.pitchBendNegativeRange??2]};
 const semis=(t,v)=>v*rangeOf(t)[v>0?0:1];
 let mutes={},solos=new Set(),bendFix={};
@@ -444,7 +458,7 @@ const TYPE_NAMES={plugin:'Plugin',keygroup:'Keygroup',drum:'Drum',audio:'Audio',
 const meters=new Map();
 function drawMeters(){for(const [name,fill] of meters) fill.style.transform='scaleX('+Player.levelOf(name).toFixed(3)+')'}
 function legend(){
-  const s=seq(),count={};for(const n of s.notes)count[n.t]=(count[n.t]||0)+1;
+  const s=seq(),count={};for(const n of [...s.notes,...s.audio])count[n.t]=(count[n.t]||0)+1;
   const list=$('legend'),top=list.scrollTop;
   meters.clear();
   list.replaceChildren(...model.tracks.filter(t=>show[t.rhythm?'r':'m']).map(t=>{
@@ -634,7 +648,7 @@ sc.onmousemove=ev=>{
   if(n!==hover){hover=n;draw()}
   const at=(x-KEYW+sc.scrollLeft)/pxq,chord=y>=CHORDS-16&&y<RULER&&x>KEYW?harm?.chords.find(c=>at>=c.s&&at<c.e):null;
   if(!n&&!chord){tip.style.display='none';return}
-  tip.textContent=chord?chordInfo(chord):`${n.t}\n${trackOf(n.t).rhythm?'pad '+noteName(n.w):noteName(n.n)+(n.n!==n.w?' (w MPC '+noteName(n.w)+')':'')}   takt ${Math.floor(n.s/BAR)+1}.${Math.floor(n.s%BAR/960)+1}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`+(n.mute?' · wyciszona':'')+bendText(n);
+  tip.textContent=chord?chordInfo(chord):`${n.t}\n${trackOf(n.t).rhythm?'pad '+noteName(n.w):noteName(n.n)+(n.n!==n.w?' (w MPC '+noteName(n.w)+')':'')}   takt ${Math.floor(n.s/BAR)+1}.${Math.floor(n.s%BAR/960)+1}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`+(samplesFor(trackOf(n.t),n)?'\nsample: '+samplesFor(trackOf(n.t),n).map(s=>s.file).join(', '):'')+(n.mute?' · wyciszona':'')+bendText(n);
   tip.style.display='block';tip.style.left=Math.max(16,Math.min(ev.clientX+12,innerWidth-356))+'px';tip.style.top=Math.min(ev.clientY+12,innerHeight-112)+'px';
 };
 function bendText(n){

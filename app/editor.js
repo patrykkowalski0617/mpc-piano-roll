@@ -228,20 +228,61 @@ const drumKind=name=>/kick|stop/i.test(name)?'kick':/snare|werb|clap/i.test(name
 function single(notes){
   const m=new Map();
   for(const n of notes){
-    const k=n.bend?n:trackOf(n.t).rhythm?drumKind(n.t)+'|'+n.s:n.n+'|'+n.s,old=m.get(k);
+    const k=n.bend?n:n.smp?n.smp.map(s=>s.file+s.from+s.rate).join()+'|'+n.s:trackOf(n.t).rhythm?drumKind(n.t)+'|'+n.s:n.n+'|'+n.s,old=m.get(k);
     if(!old||n.e>old.e) m.set(k,n);
   }
   return [...m.values()];
 }
+// ---------- sample z projektu ----------
+// jakie pliki i fragmenty graja dla nuty: pad programu Drum albo keygroup z samplami; null = brak (pianino / synteza)
+function samplesFor(t,n){
+  const p=t.prog;if(p.type!==0&&p.type!==1) return null;
+  const inst=p.drum?.instruments||[];
+  let i;
+  if(p.type===0){const map=p.padNoteMap?.noteForPad||{};const k=Object.keys(map).find(k=>map[k]===n.w);i=k?+k.slice(5):n.w-36}
+  else i=inst.slice(0,p.keygroup?.numKeygroups||1).findIndex(x=>n.w>=(x.lowNote??0)&&n.w<=(x.highNote??127));
+  const x=inst[i];if(!x) return null;
+  const vel=Math.round(n.v*127),tune=o=>(o?.coarseTune||0)+(o?.fineTune||0)/100+(o?.pitch||0);
+  const layers=(x.layersv||x.layers||[]).filter(l=>l.active!==false&&!l.mute&&l.sampleFile&&!l.oscillatorMode&&vel>=(l.velocityStart??0)&&vel<=(l.velocityEnd??127));
+  if(!layers.length) return null;
+  const group=x.whichMuteGroup?'g'+x.whichMuteGroup:x.monophonic&&p.type===0?'p'+i:'';
+  return layers.map(l=>{
+    // Start/End pada jak w MPC; 0/0 = caly plik
+    const si=l.sliceInfo||{},from=l.sampleStart||si.Start||0,to=l.sampleEnd||si.End||0;
+    let semis=p.type===0?tune(p.drum)+tune(x)+tune(l):tune(x)+tune(l);
+    if(p.type===1&&l.keyTrackEnable!==false){
+      const root=l.rootNote?l.rootNote-1:model.data.samples?.find(s=>s.path===l.sampleFile)?.metadata?.rootNote??60;
+      semis=n.n-root;
+    }
+    return {project:shownId,file:l.sampleFile,from,to,rate:2**(semis/12),oneShot:p.type===0&&x.triggerMode===0,choke:group&&t.name+'|'+group};
+  });
+}
+// klipy audio z sekwencji (tracki audio i inne)
+const audioClips=()=>seq().audio.filter(a=>solos.size?solos.has(a.t):!hidden.has(a.t)&&!isMuted(trackOf(a.t)))
+  .map(a=>({...a,audio:true,v:1,smp:[{project:shownId,file:a.file,from:a.from,to:a.to,rate:1}]}));
+
+function withSound(n){
+  const t=trackOf(n.t),smp=samplesFor(t,n);
+  if(t.rhythm) return {...n,drum:drumKind(t.sound),smp};
+  return {...n,smp,glide:n.bend?.map(p=>[p[0],semis(t,p[1])])};
+}
 function audible(){
   // solo gra niezaleznie od widocznosci; bez solo: to, co widac i nie jest wyciszone
   const loud=seq().notes.filter(n=>!n.mute&&(solos.size?solos.has(n.t):visible(n)&&!isMuted(trackOf(n.t))));
-  return (Player.flat?single(loud):loud).map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n.bend?{...n,glide:n.bend.map(p=>[p[0],semis(trackOf(n.t),p[1])])}:n);
+  return [...(Player.flat?single(loud.map(withSound)):loud.map(withSound)),...audioClips()];
 }
-function hear(n){if(!n)return;trackOf(n.t).rhythm?Player.previewDrum(drumKind(n.t)):Player.preview(n.n)}
+async function hear(n){
+  if(!n) return;
+  const x=withSound(n);
+  if(x.smp){
+    await Player.prepare([x]);
+    if(x.smp.filter(sp=>Player.sample(sp,Player.ctx.currentTime,.4,.7,null)).length) return;
+  }
+  x.drum?Player.previewDrum(x.drum):Player.preview(x.n);
+}
 function play(){
   const s=seq();
-  Player.init();for(const n of s.notes) if(!trackOf(n.t).rhythm) Player.load(Player.root(n.n));
+  Player.prepare(s.notes.map(withSound));
   Player.start(audible,bounds,s.bpm||120,playPos,p=>{
     playPos=p;
     const x=KEYW+p*pxq-sc.scrollLeft;

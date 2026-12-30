@@ -1,5 +1,5 @@
-// Odtwarzacz: fortepian z probek Salamander (CC-BY, Alexander Holm, serwowane przez tonejs.github.io);
-// bez internetu gra prosty syntezator.
+// Odtwarzacz: sample z projektu (/sample), dla wtyczek fortepian z probek Salamander (CC-BY, Alexander Holm,
+// serwowane przez tonejs.github.io; bez internetu prosty syntezator).
 'use strict';
 const Player={
   BASE:'https://tonejs.github.io/audio/salamander/',
@@ -41,10 +41,50 @@ const Player={
   },
   // glide: [[sekundy od startu, poltony]] z pitch bendu; key: nazwa tracka (do wyciszania w locie)
   // wyrownanie probek miedzy rejestrami: poziom z pierwszych 0,4 s (RMS)
-  gainFor(b){
-    const d=b.getChannelData(0),n=Math.min(d.length,Math.round(b.sampleRate*.4));let sum=0;
-    for(let i=0;i<n;i++) sum+=d[i]*d[i];
-    return Math.max(.3,Math.min(4,.08/(Math.sqrt(sum/n)||.08)));
+  // miara: najglosniejsze okno 50 ms w pierwszych 2 s fragmentu; ta sama dla pianina i sampli z projektu
+  gainFor(b,from=0,to=b.duration){
+    const d=b.getChannelData(0),sr=b.sampleRate,a=Math.floor(from*sr),z=Math.min(d.length,Math.floor(Math.min(to,from+2)*sr)),w=Math.round(sr*.05);
+    let best=0,peak=0;
+    for(let i=a;i<z;i+=w){let sum=0;const end=Math.min(z,i+w);for(let j=i;j<end;j++){sum+=d[j]*d[j];if(Math.abs(d[j])>peak)peak=Math.abs(d[j])}best=Math.max(best,sum/w)}
+    return best?Math.min(8,.13/Math.sqrt(best),1.2/peak):1;
+  },
+  // ---------- sample z projektu ----------
+  files:new Map(),chokes:new Map(),missing:new Set(),
+  sampleKey:spec=>spec.project+'/'+spec.file,
+  loadSample(spec){
+    const k=this.sampleKey(spec);
+    if(!this.files.has(k)){
+      const p=fetch('/sample?id='+spec.project+'&file='+encodeURIComponent(spec.file)).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(async data=>{
+        const rate=this.wavRate(data);                    // przed dekodowaniem: decodeAudioData zmienia czestotliwosc
+        const buffer=await this.ctx.decodeAudioData(data);
+        this.files.set(k,{buffer,rate:rate||buffer.sampleRate,gains:new Map()});
+      }).catch(()=>{this.files.delete(k);this.missing.add(k)});
+      this.files.set(k,p);
+    }
+    return this.files.get(k);
+  },
+  wavRate(data){
+    const v=new DataView(data);
+    for(let o=12;o+8<=v.byteLength;){const len=v.getUint32(o+4,true);if(v.getUint32(o,false)===0x666d7420) return v.getUint32(o+12,true);o+=8+len+(len&1)}
+    return 0;
+  },
+  // spec: {project,file,from,to (ramki),rate (wysokosc),oneShot,choke,reverse}; offset: sekundy juz "zagrane"
+  sample(spec,when,dur,vel,key,offset=0){
+    const f=this.files.get(this.sampleKey(spec));if(!f?.buffer) return false;
+    let from=spec.from/f.rate,to=spec.to>spec.from?spec.to/f.rate:f.buffer.duration;
+    to=Math.min(to,f.buffer.duration);
+    const gk=from+'-'+to;if(!f.gains.has(gk)) f.gains.set(gk,this.gainFor(f.buffer,from,to));
+    const rate=spec.rate||1,full=(to-from)/rate-offset,len=spec.oneShot?full:Math.min(dur,full);
+    if(len<=0) return true;
+    const src=this.ctx.createBufferSource(),g=this.ctx.createGain();
+    src.buffer=f.buffer;src.playbackRate.value=rate;
+    g.gain.setValueAtTime(vel*(this.flat?f.gains.get(gk):1),when);
+    g.gain.setValueAtTime(vel*(this.flat?f.gains.get(gk):1),when+Math.max(0,len-.012));
+    g.gain.linearRampToValueAtTime(0,when+len);
+    src.connect(g);g.connect(this.bus(key));src.start(when,from+offset*rate);src.stop(when+len+.01);
+    if(spec.choke){const old=this.chokes.get(spec.choke);if(old&&old.at<when){try{old.src.stop(when)}catch{}}this.chokes.set(spec.choke,{src,at:when})}
+    src.key=key;this.voices.add(src);src.onended=()=>this.voices.delete(src);
+    return true;
   },
   note(n,when,dur,vel,glide,key){
     const g=this.ctx.createGain(),buf=this.buffers.get(this.root(n));
@@ -83,19 +123,24 @@ const Player={
   async start(notes,bounds,bpm,pos,onFrame){
     this.stop();this.init();this.on=true;
     const perSec=()=>bpm*16;                      // 960 pulsow na cwiercnute
-    await Promise.all([...new Set(notes().filter(n=>!n.drum).map(n=>this.root(n.n)))].map(r=>this.load(r)));
+    await this.prepare(notes());
     if(!this.on) return;
     const [a0,b0]=bounds();
     let from=pos<a0||pos>=b0?a0:pos,t0=this.ctx.currentTime+.05,done=from;
+    let entered=true;                             // poczatek lub powrot petli: dogrywamy trwajace klipy audio
     const schedule=()=>{
       let until=from+(this.ctx.currentTime+.2-t0)*perSec();
       for(;;){
         const [a,b]=bounds();
+        if(entered){entered=false;for(const n of notes()) if(n.audio&&n.s<done&&n.e>done) for(const sp of n.smp) this.sample(sp,t0+(done-from)/perSec(),(Math.min(n.e,b)-done)/perSec(),this.loud(n.v),n.t,(done-n.s)/perSec())}
         for(const n of notes()) if(n.s>=done&&n.s<Math.min(until,b))
+          if(n.smp&&n.smp.every(sp=>this.files.get(this.sampleKey(sp))?.buffer)){
+            for(const sp of n.smp) this.sample(sp,t0+(n.s-from)/perSec(),(Math.min(n.e,b)-n.s)/perSec(),this.loud(n.v)/Math.sqrt(n.smp.length),n.t);
+          }else if(!n.audio)
           n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),this.loud(n.v),n.t)
                 :this.note(n.n,t0+(n.s-from)/perSec(),(Math.min(n.e,b)-n.s)/perSec(),this.loud(n.v),n.glide?.map(([d,st])=>[d/perSec(),st]),n.t);
         if(until<b) break;
-        t0+=(b-from)/perSec();until-=b-from;from=a;done=a;          // petla
+        t0+=(b-from)/perSec();until-=b-from;from=a;done=a;entered=true; // petla
       }
       done=Math.max(done,until);
     };
@@ -107,6 +152,16 @@ const Player={
       this.pos=Math.max(0,p);onFrame(this.pos);this.frame=requestAnimationFrame(tick);
     };
     tick();
+  },
+  // pobiera z gory wszystko, co zaraz zagra
+  prepare(notes){
+    this.init();
+    const jobs=[];
+    for(const n of notes){
+      if(n.smp) for(const sp of n.smp) jobs.push(this.loadSample(sp));
+      else if(!n.drum) jobs.push(this.load(this.root(n.n)));
+    }
+    return Promise.all(jobs);
   },
   silence(off){for(const v of this.voices) if(v.key&&off(v.key)){try{v.stop()}catch{}}},
   stop(){

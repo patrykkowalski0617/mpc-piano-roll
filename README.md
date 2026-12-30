@@ -33,6 +33,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | pierwsza | duża przebudowa (aranż, tempo, tonacja) |
 | druga (domyślnie) | zamierzona zmiana w muzyce: nowy track, nuty, bend, brzmienie, mute w aranżu |
 | trzecia | poprawka techniczna, czego nie da się zrobić w MPC (kolory, naprawa pliku) |
+- Skill **Kolory** (`skills/mpc-kolory`) przypisuje kolory według roli tracka; ocenia Claude, przypisania pamięta `paleta.json` w `%USERPROFILE%\.claude\skills\mpc-kolory`.
 - **Skille** otwierają okno Claude Code z wybranym skillem MPC i bieżącym projektem (wymaga rozszerzenia Claude Code i zalogowanej subskrypcji).
 
 | Akcja | Efekt |
@@ -56,7 +57,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | N / U + prostokąt | wyciszenie / przywrócenie nut uzbrojonego tracka |
 | P + przeciągnięcie po nucie | rysowanie pitch bendu (prawy przycisk zeruje) |
 
-Odtwarzacz to podgląd: melodia gra samplami fortepianu [Salamander Grand Piano](https://tonejs.github.io/audio/salamander/) (Alexander Holm, CC-BY; bez internetu prosty syntezator), perkusja dźwiękami syntetycznymi. Nie są to brzmienia z projektu. Poziomy miksera i automatyka z projektu nie są brane pod uwagę. **Równa głośność** (domyślnie włączona) pomija też velocity i gra unisono z kilku tracków jako jedną nutę.
+Odtwarzacz to podgląd. Programy Drum, keygroupy z samplami i klipy audio grają **samplami z projektu** (folder `_[ProjectData]`) z uwzględnieniem Start/End pada, stroju, warstw velocity, one-shot i mute groups; ich poziomy są wyrównane do pianina. Wtyczki i keygroupy oscylatorowe grają samplami fortepianu [Salamander Grand Piano](https://tonejs.github.io/audio/salamander/) (Alexander Holm, CC-BY; bez internetu prosty syntezator), DrumSynth dźwiękami syntetycznymi. Nie są odtwarzane: brzmienia wtyczek, efekty, filtry, obwiednie, warp (time-stretch) i reverse. Poziomy miksera i automatyka z projektu nie są brane pod uwagę. **Równa głośność** (domyślnie włączona) pomija też velocity i gra unisono z kilku tracków jako jedną nutę.
 
 ## Wysokość dźwięku
 

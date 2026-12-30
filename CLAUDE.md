@@ -9,7 +9,7 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Obsługa ma być maksymalnie bezobsługowa (autostart z MPC 3, śledzenie bieżącego projektu i zapisów).
 
 ## Pliki i uruchamianie
-- `app/server.ps1` lokalny serwer (localhost:47333), `app/index.html` interfejs, `app/music.js` (strojenie, akordy, zapis xpj), `app/player.js`, `app/editor.js`, `app/run.vbs`, `app/icon.ico`.
+- `app/server.ps1` lokalny serwer (localhost:47333), `app/index.html` interfejs, `app/music.js` (strojenie, akordy, zapis xpj), `app/player.js`, `app/editor.js`, `app/run.vbs`, `app/icon.ico`. `skills/mpc-kolory` to własny skill (kolory wg roli), instalator kopiuje go do `~/.claude/skills`.
 - `INSTALUJ.bat` kopiuje `app/` do `%LOCALAPPDATA%\MPCPianoRoll`, tworzy skróty i otwiera okno. Po każdej zmianie w `app/` uruchom go.
 - GitHub: https://github.com/patrykkowalski0617/mpc-piano-roll (gałąź `main`).
 
@@ -50,6 +50,7 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Odyssey: rekordy po 12 bajtów (tag 4 znaki, uint32, float32 pod offsetem +8). `ooct` 0/0,5/1 = -24/0/+24; `1crs`/`2crs` środek 0,4209, oktawa 0,1531; `pfm2`/`pfm3` poziomy VCO w filtrze (brany głośniejszy).
 - Hype: po znaczniku 0x2711..0x2713 i uint32 78 idzie 78 floatów; indeks 63 = Transpose, półtony = round((v-0,5)*72). Mapa parametrów: `C:\ProgramData\Akai\MPC 3\Synths\AIR Music Technology - MPC - Hype\Plugin Skins`.
 - Pitch bend: event `type` 1, `automation.parameter` 128, `note` 256 (track) lub numer nuty; `value` 0,5 = zero. Zakres: `program.keygroup.pitchBendPositiveRange`/`NegativeRange`, dla wtyczek przyjęte 2.
+- Sample: `<projekt>_[ProjectData]/<sampleFile>`; fragment pada = warstwa `sliceInfo.Start/End` (ramki pliku), 0/0 = cały. Pad nuty: `program.padNoteMap.noteForPad`. `triggerMode` 0 = one-shot. Track MIDI: instrument w `data.midiSendDestinations`. Klip audio: event `type` 4.
 - Zapis .xpj: nie serializuj całego JSON od nowa (długie inty), podmieniaj fragmenty tekstu; gzip musi mieć nagłówek tekstowy w osobnym bloku deflate (`Music.gzipMPC`).
 - Pomiar: MPC 3 > File > Export > As Audio Mixdown z "Separate tracks"; eksport idzie w tempie transportu. Porównać energię przy zapisanej nucie -24/-12/0/+12 (MIDI 60 = 261,6 Hz).
 - Poprawki ręczne z UI siedzą w localStorage (klucz: track|plugin|preset|wartość z pliku).

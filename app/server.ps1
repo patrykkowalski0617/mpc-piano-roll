@@ -106,15 +106,16 @@ function Send-Bytes($ctx, [byte[]]$bytes, [string]$type, [int]$code = 200) {
 
 # --- skille: otwieraja interaktywne Claude Code, niczego nie robia same ---
 function Get-Skills {
-    Get-ChildItem "$env:USERPROFILE\.claude\plugins\synced\*\*\skills\*\SKILL.md" -ErrorAction SilentlyContinue |
+    Get-ChildItem "$env:USERPROFILE\.claude\plugins\synced\*\*\skills\*\SKILL.md", "$env:USERPROFILE\.claude\skills\*\SKILL.md" -ErrorAction SilentlyContinue |
         Where-Object { $_.Directory.Name -match '^(mpc-|voice-leading)' } | ForEach-Object {
             $skill = $_.Directory.Name
             $plugin = $_.Directory.Parent.Parent.Name
+            $full = if ($_.FullName -like '*\plugins\synced\*') { "${plugin}:$skill" } else { $skill }   # wlasne skille bez prefiksu
             $desc = ''
             $line = Get-Content -LiteralPath $_.FullName -Encoding UTF8 -TotalCount 10 | Where-Object { $_ -match '^description:' } | Select-Object -First 1
             if ($line) { $desc = (($line -replace '^description:\s*', '').Trim('"', "'", ' ') -split '(?<=\.)\s')[0] }
             $title = ($skill -replace '^mpc-', '' -replace '-', ' ')
-            @{ name = "${plugin}:$skill"; title = $title.Substring(0, 1).ToUpper() + $title.Substring(1); description = $desc }
+            @{ name = $full; title = $title.Substring(0, 1).ToUpper() + $title.Substring(1); description = $desc }
         }
 }
 function Find-Claude {
@@ -204,6 +205,14 @@ while ($true) {
                 '/' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'index.html'))) 'text/html; charset=utf-8' }
                 { $_ -in '/music.js', '/player.js', '/editor.js' } { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir $_.TrimStart('/')))) 'text/javascript; charset=utf-8' }
                 '/skills' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(Get-Skills) -Compress))) 'application/json; charset=utf-8' }
+                '/sample' {
+                    # tylko pliki wav z folderu ProjectData danego projektu
+                    $path = $script:ids[[string]$ctx.Request.QueryString['id']]
+                    $file = [IO.Path]::GetFileName([string]$ctx.Request.QueryString['file'])
+                    $full = if ($path -and $file -like '*.wav') { Join-Path ($path -replace '\.xpj$', '_[ProjectData]') $file }
+                    if ($full -and (Test-Path -LiteralPath $full -PathType Leaf)) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($full)) 'audio/wav' }
+                    else { Send-Bytes $ctx ([byte[]]@()) 'text/plain' 404 }
+                }
                 '/versions' {
                     $path = $script:ids[[string]$ctx.Request.QueryString['id']]
                     if ($path) {
