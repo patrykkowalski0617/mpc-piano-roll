@@ -3,7 +3,9 @@
 'use strict';
 const Player={
   BASE:'https://tonejs.github.io/audio/salamander/',
-  ctx:null,out:null,timer:0,frame:0,on:false,pos:0,t0:0,from:0,next:0,buffers:new Map(),voices:new Set(),offline:false,
+  ctx:null,out:null,timer:0,frame:0,on:false,pos:0,t0:0,from:0,next:0,buffers:new Map(),voices:new Set(),offline:false,flat:true,level:new Map(),
+  // glosnosc nuty: w trybie rownym stala, inaczej z velocity
+  loud(v){return this.flat?.7:.25+.75*v},
   init(){
     if(!this.ctx){
       this.ctx=new AudioContext();
@@ -18,18 +20,24 @@ const Player={
     if(!this.buffers.has(root)){
       const name=['C','Cs','D','Ds','E','F','Fs','G','Gs','A','As','B'][root%12]+(Math.floor(root/12)-1);
       const p=fetch(this.BASE+name+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>this.ctx.decodeAudioData(b))
-        .then(b=>{this.buffers.set(root,b)}).catch(()=>{this.offline=true;this.buffers.delete(root)});
+        .then(b=>{this.buffers.set(root,b);this.level.set(root,this.gainFor(b))}).catch(()=>{this.offline=true;this.buffers.delete(root)});
       this.buffers.set(root,p);
     }
     return this.buffers.get(root);
   },
   // glide: [[sekundy od startu, poltony]] z pitch bendu; key: nazwa tracka (do wyciszania w locie)
+  // wyrownanie probek miedzy rejestrami: poziom z pierwszych 0,4 s (RMS)
+  gainFor(b){
+    const d=b.getChannelData(0),n=Math.min(d.length,Math.round(b.sampleRate*.4));let sum=0;
+    for(let i=0;i<n;i++) sum+=d[i]*d[i];
+    return Math.max(.3,Math.min(4,.08/(Math.sqrt(sum/n)||.08)));
+  },
   note(n,when,dur,vel,glide,key){
     const g=this.ctx.createGain(),buf=this.buffers.get(this.root(n));
     let src;
     if(buf instanceof AudioBuffer){
       src=this.ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=2**((n-this.root(n))/12);
-      g.gain.setValueAtTime(vel,when);
+      g.gain.setValueAtTime(vel*(this.flat?this.level.get(this.root(n))??1:1),when);
     }else{
       src=this.ctx.createOscillator();src.type='triangle';src.frequency.value=440*2**((n-69)/12);
       g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vel*.4,when+.01);g.gain.setTargetAtTime(vel*.1,when+.02,.4);
@@ -68,8 +76,8 @@ const Player={
       let until=from+(this.ctx.currentTime+.2-t0)*perSec();
       for(;;){
         for(const n of notes()) if(n.s>=done&&n.s<Math.min(until,len))
-          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),.25+.75*n.v,n.t)
-                :this.note(n.n,t0+(n.s-from)/perSec(),(n.e-n.s)/perSec(),.25+.75*n.v,n.glide?.map(([d,st])=>[d/perSec(),st]),n.t);
+          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),this.loud(n.v),n.t)
+                :this.note(n.n,t0+(n.s-from)/perSec(),(n.e-n.s)/perSec(),this.loud(n.v),n.glide?.map(([d,st])=>[d/perSec(),st]),n.t);
         if(until<len) break;
         t0+=(len-from)/perSec();until-=len-from;from=0;done=0;      // petla
       }

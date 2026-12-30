@@ -114,6 +114,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   </div>
   <ul id="legend"></ul>
   <div class="sidefoot">
+   <label title="Odsłuch: wszystkie nuty jednakowo głośno, jak na jednym instrumencie. Wyłączone: głośność z velocity nut."><input type="checkbox" id="flat"> Równa głośność w odsłuchu</label>
    <label><input type="checkbox" id="distinct"> Wzory na te same kolory</label>
    <button id="recolor" title="Zapisuje kopię projektu, w której tracki z tym samym kolorem dostają różne. Oryginał zostaje bez zmian.">Kopia z unikalnymi kolorami</button>
   </div>
@@ -609,6 +610,8 @@ $('tracksbtn').onclick=()=>$('tracksbtn').setAttribute('aria-expanded',$('side')
 for(const b of document.querySelectorAll('[data-panel]')){b.setAttribute('aria-expanded',false);b.onclick=()=>showPanel(b.dataset.panel)}
 addEventListener('keydown',ev=>{const b=document.querySelector('[data-panel][aria-expanded=true]');if(ev.key==='Escape'&&b)showPanel(b.dataset.panel)});
 $('recolor').onclick=recolor;$('recolor').disabled=true;
+Player.flat=$('flat').checked=store.get('flat',true);
+$('flat').onchange=()=>{Player.flat=$('flat').checked;store.set('flat',Player.flat)};
 $('distinct').checked=store.get('distinct',false);
 $('distinct').onchange=()=>{store.set('distinct',$('distinct').checked);if(model){legend();draw()}};
 $('seq').onchange=()=>{chosenSeq=$('seq').value;hover=null;refresh(true)};

@@ -41,7 +41,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | Ctrl + Z / Ctrl + Y | cofnij / ponów |
 | spacja, klik w linijkę taktów | odtwarzanie, ustawienie startu |
 
-Odtwarzacz to podgląd: melodia gra samplami fortepianu [Salamander Grand Piano](https://tonejs.github.io/audio/salamander/) (Alexander Holm, CC-BY; bez internetu prosty syntezator), perkusja dźwiękami syntetycznymi. Nie są to brzmienia z projektu.
+Odtwarzacz to podgląd: melodia gra samplami fortepianu [Salamander Grand Piano](https://tonejs.github.io/audio/salamander/) (Alexander Holm, CC-BY; bez internetu prosty syntezator), perkusja dźwiękami syntetycznymi. Nie są to brzmienia z projektu. Poziomy miksera i automatyka z projektu nie są brane pod uwagę. **Równa głośność** (domyślnie włączona) pomija też velocity i gra unisono z kilku tracków jako jedną nutę.
 
 ## Wysokość dźwięku
 

@@ -132,10 +132,19 @@ sc.addEventListener('dblclick',ev=>{const {x,y}=point(ev);if(model&&!drawMode&&!
 // ---------- odtwarzanie ----------
 // perkusja dostaje rodzaj brzmienia z nazwy tracka
 const drumKind=name=>/kick|stop/i.test(name)?'kick':/snare|werb|clap/i.test(name)?'snare':/tom/i.test(name)?'tom':/cym|crash|ride/i.test(name)?'cymbal':'hat';
+// rowna glosnosc: ta sama nuta w tym samym momencie z kilku trackow gra raz (inaczej sie sumuje)
+function single(notes){
+  const m=new Map();
+  for(const n of notes){
+    const k=n.bend?n:trackOf(n.t).rhythm?drumKind(n.t)+'|'+n.s:n.n+'|'+n.s,old=m.get(k);
+    if(!old||n.e>old.e) m.set(k,n);
+  }
+  return [...m.values()];
+}
 function audible(){
   // solo gra niezaleznie od widocznosci; bez solo: to, co widac i nie jest wyciszone
   const loud=seq().notes.filter(n=>solos.size?solos.has(n.t):visible(n)&&!isMuted(trackOf(n.t)));
-  return loud.map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n.bend?{...n,glide:n.bend.map(p=>[p[0],semis(trackOf(n.t),p[1])])}:n);
+  return (Player.flat?single(loud):loud).map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n.bend?{...n,glide:n.bend.map(p=>[p[0],semis(trackOf(n.t),p[1])])}:n);
 }
 function hear(n){if(!n)return;trackOf(n.t).rhythm?Player.previewDrum(drumKind(n.t)):Player.preview(n.n)}
 function play(){
