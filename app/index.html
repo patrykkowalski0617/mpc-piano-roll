@@ -129,7 +129,6 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   <div class="sidefoot">
    <label title="Odsłuch: wszystkie nuty jednakowo głośno, jak na jednym instrumencie. Wyłączone: głośność z velocity nut."><input type="checkbox" id="flat"> Równa głośność w odsłuchu</label>
    <label><input type="checkbox" id="distinct"> Wzory na te same kolory</label>
-   <button id="recolor" title="Zapisuje kopię projektu, w której tracki z tym samym kolorem dostają różne. Oryginał zostaje bez zmian.">Kopia z unikalnymi kolorami</button>
   </div>
  </aside>
  <div id="wrap"><div id="scroll"><div id="space"></div></div><canvas id="cv"></canvas><div id="harm" class="panel"></div><div id="trans" class="panel"></div><div id="skills" class="panel"></div></div>
@@ -379,17 +378,6 @@ async function versions(){
     sel.value=keep;
   }catch{}
 }
-async function recolor(){
-  const b=$('recolor');b.disabled=true;say('Tworzę kopię…');
-  try{
-    const res=Music.uniqueColours(Music.writeNotes(shownText,model.data),model.tracks.map(t=>t.name));
-    if(!res.changed){say('Kolory już się nie powtarzają');return}
-    const name=await saveCopy(res.text,'patch');
-    say('Utworzono „'+name+'” – otwórz w MPC');
-  }catch(e){say('Kopia nieudana: '+e.message)}
-  finally{b.disabled=false}
-}
-
 // ten sam kolor w MPC: zostaje dokladnie ten kolor, a tracki rozni wzor
 const variantOf=t=>$('distinct').checked?model.tracks.filter(x=>x.colour===t.colour).indexOf(t):0;
 function paint(g,x,y,w,h,colour,variant){
@@ -667,7 +655,6 @@ $('fm').onclick=()=>toggleShow('m');$('fr').onclick=()=>toggleShow('r');
 $('tracksbtn').onclick=()=>$('tracksbtn').setAttribute('aria-expanded',$('side').classList.toggle('open'));
 for(const b of document.querySelectorAll('[data-panel]')){b.setAttribute('aria-expanded',false);b.onclick=()=>showPanel(b.dataset.panel)}
 addEventListener('keydown',ev=>{const b=document.querySelector('[data-panel][aria-expanded=true]');if(ev.key==='Escape'&&b)showPanel(b.dataset.panel)});
-$('recolor').onclick=recolor;$('recolor').disabled=true;
 Player.flat=$('flat').checked=store.get('flat',true);
 $('flat').onchange=()=>{Player.flat=$('flat').checked;store.set('flat',Player.flat)};
 $('distinct').checked=store.get('distinct',false);
@@ -698,7 +685,7 @@ async function tick(){
       const text=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
       const next=parseProject(text);           // blad (plik w trakcie zapisu) = ponowna proba za chwile
       const fresh=p.name!==lastName,prevCur=model?.current;
-      model=next;loadedKey=key;lastName=p.name;hover=null;shownText=text;shownId=p.id;$('recolor').disabled=false;
+      model=next;loadedKey=key;lastName=p.name;hover=null;shownText=text;shownId=p.id;
       if(fresh){hidden=new Set(store.get('hidden:'+p.name,[]));const mix=store.get('mix:'+p.name,{});mutes=mix.m||{};solos=new Set(mix.s||[]);chosenSeq='';armed=''}
       resetHistory();
       if(prevCur!==next.current) chosenSeq='';

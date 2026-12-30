@@ -315,23 +315,4 @@ M.writeNotes=function(text,data){
   });
   return splice(text,edits);
 };
-const rgb=c=>[c>>16&255,c>>8&255,c&255];
-const dist=(a,b)=>{const [r,g,u]=rgb(a),[x,y,z]=rgb(b),m=(r+x)/2;return (2+m/256)*(r-x)**2+4*(g-y)**2+(2+(255-m)/256)*(u-z)**2};
-function hsv(h,s,v){const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};return f(5)<<16|f(3)<<8|f(1)}
-const PALETTE=[];for(const [s,v] of [[1,1],[.55,1],[1,.65],[.3,1]]) for(let h=0;h<360;h+=15) PALETTE.push(hsv(h,s,v));
-// wybrane tracki (po nazwach) dostaja rozne kolory: pierwszy z danym kolorem go zachowuje, kolejne dostaja najdalszy wolny
-M.uniqueColours=function(text,names){
-  const tracks=JSON.parse(text.slice(text.indexOf('{'))).data.tracks,want=new Set(names);
-  const spans=M.colourSpans(text).filter(s=>want.has(tracks[s.track].name));
-  const used=spans.map(s=>s.value&0xffffff),seen=new Set(),edits=[];
-  for(const s of spans){
-    const c=s.value&0xffffff;
-    if(!seen.has(c)){seen.add(c);continue}
-    let best=null,bd=-1;
-    for(const p of PALETTE){const d=Math.min(...used.map(u=>dist(p,u)));if(d>bd){bd=d;best=p}}
-    used.push(best);seen.add(best);
-    edits.push({...s,next:best+(s.value-c)});
-  }
-  return {text:splice(text,edits),changed:edits.length};
-};
 })(typeof module!=='undefined'?module.exports:(window.Music={}));

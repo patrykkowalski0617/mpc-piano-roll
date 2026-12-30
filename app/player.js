@@ -3,7 +3,7 @@
 'use strict';
 const Player={
   BASE:'https://tonejs.github.io/audio/salamander/',
-  ctx:null,out:null,timer:0,frame:0,on:false,pos:0,t0:0,from:0,next:0,buffers:new Map(),voices:new Set(),offline:false,buses:new Map(),
+  ctx:null,out:null,timer:0,frame:0,on:false,pos:0,t0:0,from:0,next:0,buffers:new Map(),voices:new Set(),offline:false,run:0,buses:new Map(),
   // osobna szyna na track, zeby mierzyc jego poziom
   bus(key){
     if(!key) return this.out;
@@ -122,13 +122,15 @@ const Player={
   // notes() i bounds() (poczatek i koniec petli) czytane na biezaco, wiec edycje slychac od razu
   async start(notes,bounds,bpm,pos,onFrame){
     this.stop();this.init();this.on=true;
+    const run=this.run;
     const perSec=()=>bpm*16;                      // 960 pulsow na cwiercnute
     await this.prepare(notes());
-    if(!this.on) return;
+    if(run!==this.run) return;
     const [a0,b0]=bounds();
     let from=pos<a0||pos>=b0?a0:pos,t0=this.ctx.currentTime+.05,done=from;
     let entered=true;                             // poczatek lub powrot petli: dogrywamy trwajace klipy audio
     const schedule=()=>{
+      if(run!==this.run) return;
       let until=from+(this.ctx.currentTime+.2-t0)*perSec();
       for(;;){
         const [a,b]=bounds();
@@ -146,7 +148,7 @@ const Player={
     };
     schedule();this.timer=setInterval(schedule,50);
     const tick=()=>{
-      if(!this.on) return;
+      if(run!==this.run) return;
       let p=from+(this.ctx.currentTime-t0)*perSec();
       const [a,b]=bounds();if(p<from&&from===a&&this.ctx.currentTime<t0) p+=b-a;
       this.pos=Math.max(0,p);onFrame(this.pos);this.frame=requestAnimationFrame(tick);
@@ -165,7 +167,7 @@ const Player={
   },
   silence(off){for(const v of this.voices) if(v.key&&off(v.key)){try{v.stop()}catch{}}},
   stop(){
-    this.on=false;clearInterval(this.timer);cancelAnimationFrame(this.frame);
+    this.run++;this.on=false;clearInterval(this.timer);cancelAnimationFrame(this.frame);
     for(const v of this.voices){try{v.stop()}catch{}}
     this.voices.clear();
   }

@@ -282,6 +282,7 @@ async function hear(n){
 }
 function play(){
   const s=seq();
+  windows.postMessage('gram');
   Player.prepare(s.notes.map(withSound));
   Player.start(audible,bounds,s.bpm||120,playPos,p=>{
     playPos=p;
@@ -291,6 +292,9 @@ function play(){
   }).then(()=>{if(Player.offline) say('Brak próbek pianina (internet) – gra syntezator')});
   buttons();
 }
+// drugie okno aplikacji nie moze grac w tle: start w jednym zatrzymuje pozostale
+const windows=new BroadcastChannel('mpc-piano-roll');
+windows.onmessage=()=>{if(Player.on){Player.stop();draw();drawMeters();buttons()}};
 function togglePlay(){if(!model) return;if(Player.on){Player.stop();draw();drawMeters();buttons()}else play()}
 
 // ---------- przyciski i klawisze ----------
@@ -329,7 +333,7 @@ $('export').onclick=()=>exportCopy(false);$('exportmute').onclick=()=>exportCopy
 addEventListener('keydown',ev=>{
   if(!model||ev.target.matches('input,select')) return;
   const k=ev.key.toLowerCase();
-  if(k===' '){ev.preventDefault();ev.shiftKey?fromStart():togglePlay()}
+  if(k===' '){ev.preventDefault();if(ev.repeat) return;ev.shiftKey?fromStart():togglePlay()}
   else if((ev.ctrlKey||ev.metaKey)&&k==='z'){ev.preventDefault();ev.shiftKey?$('redo').click():$('undo').click()}
   else if((ev.ctrlKey||ev.metaKey)&&k==='y'){ev.preventDefault();$('redo').click()}
   else if(k==='l'&&!ev.ctrlKey&&!ev.metaKey) toggleLoop();

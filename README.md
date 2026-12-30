@@ -21,7 +21,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 - Widok odświeża się po każdym **Save** (z MPC One lub z MPC 3). Dopóki masz niezapisane zmiany, nie przeładowuje się sam.
 - Lista pokazuje tracki z numerem z MPC i ikoną typu; przełączniki **Melodyczne** / **Rytmiczne**. Perkusja ma własne wiersze pod nutami.
 - Nad siatką akordy takt po takcie; przycisk z tonacją otwiera skalę, wszystkie akordy i odstępstwa.
-- Kopie to nowe pliki obok oryginału (z `_[ProjectData]`): **Kopia: tylko nuty** (mute jak w projekcie), **Kopia: nuty i mute**, **Kopia z unikalnymi kolorami**.
+- Kopie to nowe pliki obok oryginału (z `_[ProjectData]`): **Kopia: tylko nuty** (mute jak w projekcie), **Kopia: nuty i mute**. Kolory zmienia skill **Kolory**.
 - Wyciszone nuty są blade i nie grają. Pod każdym trackiem pasek pokazuje poziom dźwięku.
 
 ### Numery wersji kopii
