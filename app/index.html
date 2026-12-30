@@ -10,6 +10,10 @@ header{border-bottom:1px solid var(--line);column-gap:var(--s4)}
 footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .group{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;min-width:0}
 .group.end{margin-left:auto}
+.group.tools{flex-basis:100%}
+.gridsel{margin-left:var(--s4)}
+#snap{width:128px}
+#ver{color:var(--muted);font-variant-numeric:tabular-nums}
 label{display:flex;gap:var(--s2);align-items:center}
 select,button,input[type=number]{height:32px;background:var(--control);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:0 var(--s2);font:inherit}
 #proj{width:160px}#seq{width:112px}
@@ -82,8 +86,9 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
  header{gap:var(--s2)}
  header .group.end{margin-left:0;width:100%;flex-wrap:nowrap}
  header #keyname{flex:1;min-width:0}
+ #play,#restart,#loop{width:48px}
+ .gridsel{margin-left:0}#snap{width:96px}
  #fit{display:none}
- #play,#restart,#loop{width:48px}#snap{width:72px}
  #proj{width:184px}#seq{width:96px}
  #armed{display:none}
 }
@@ -95,25 +100,27 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   <select id="proj" aria-label="Projekt" title="Projekt"></select>
   <select id="seq" aria-label="Sekwencja" title="Sekwencja"></select>
  </div>
- <div class="group" role="toolbar" aria-label="Narzędzia">
-  <button id="draw" data-tool="draw" aria-pressed="false" title="Rysowanie nut (B): przeciągnij po pustym miejscu">✎ Rysuj</button>
-  <button data-tool="mute" aria-pressed="false" title="Wyciszanie nut (N): zaznacz prostokątem nuty uzbrojonego tracka">Mute</button>
-  <button data-tool="unmute" aria-pressed="false" title="Przywracanie nut (U): zaznacz prostokątem nuty uzbrojonego tracka">Unmute</button>
-  <button data-tool="bend" aria-pressed="false" title="Pitch bend (P): przeciągnij po nucie uzbrojonego tracka w górę lub w dół; prawy przycisk zeruje">Bend</button>
- </div>
  <div class="group">
   <button id="restart" title="Graj od początku (Shift+spacja)" aria-label="Graj od początku"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h3v16H4zM9 4l12 8-12 8z"/></svg></button>
   <button id="play" title="Graj / zatrzymaj (spacja). Klik na linijce taktów ustawia start." aria-label="Graj"></button>
   <button id="loop" aria-pressed="false" aria-label="Pętla" title="Pętla (L). Zakres zaznaczasz, przeciągając po pasku z numerami taktów."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
-  <select id="snap" aria-label="Siatka" title="Siatka przyciągania"><option value="960">1/4</option><option value="480">1/8</option><option value="240" selected>1/16</option><option value="120">1/32</option><option value="320">1/8T</option><option value="1">bez siatki</option></select>
-  <button id="undo" title="Cofnij (Ctrl+Z)" aria-label="Cofnij">↶</button>
-  <button id="redo" title="Ponów (Ctrl+Y)" aria-label="Ponów">↷</button>
-  <button id="fit" title="Cała sekwencja w oknie (dwuklik w siatkę)" aria-label="Dopasuj">⤢</button>
  </div>
  <div class="group end">
   <button data-panel="harm" id="keyname" title="Akordy i skala">Akordy i skala</button>
   <button data-panel="trans">Transpozycje</button>
   <button data-panel="skills">Skille</button>
+ </div>
+ <div class="group tools" role="toolbar" aria-label="Narzędzia">
+  <button data-tool="select" aria-pressed="false" title="Zaznaczanie (V): obrysuj nuty prostokątem; Shift dodaje. Działa też Shift+przeciągnięcie bez tego narzędzia.">⬚ Zaznacz</button>
+  <button id="draw" data-tool="draw" aria-pressed="false" title="Rysowanie nut (B): przeciągnij po pustym miejscu">✎ Rysuj</button>
+  <button data-tool="mute" aria-pressed="false" title="Wyciszanie nut (N): zaznacz prostokątem nuty uzbrojonego tracka">Mute</button>
+  <button data-tool="unmute" aria-pressed="false" title="Przywracanie nut (U): zaznacz prostokątem nuty uzbrojonego tracka">Unmute</button>
+  <button data-tool="bend" aria-pressed="false" title="Pitch bend (P): przeciągnij po nucie uzbrojonego tracka w górę lub w dół; prawy przycisk zeruje">Bend</button>
+  <label class="gridsel">Siatka <select id="snap" title="Siatka jak Timing Correct w MPC; T = triole"><option value="3840">1/1</option><option value="2560">1/1T</option><option value="1920">1/2</option><option value="1280">1/2T</option><option value="960">1/4</option><option value="640">1/4T</option><option value="480">1/8</option><option value="320">1/8T</option><option value="240" selected>1/16</option><option value="160">1/16T</option><option value="120">1/32</option><option value="80">1/32T</option><option value="60">1/64</option><option value="40">1/64T</option><option value="1">bez siatki</option></select></label>
+  <button id="quantize" title="Przesuwa początki zaznaczonych nut na siatkę (Q)">Do siatki</button>
+  <button id="undo" title="Cofnij (Ctrl+Z)" aria-label="Cofnij">↶</button>
+  <button id="redo" title="Ponów (Ctrl+Y)" aria-label="Ponów">↷</button>
+  <button id="fit" title="Cała sekwencja w oknie (dwuklik w siatkę)" aria-label="Dopasuj">⤢</button>
  </div>
 </header>
 <main>
@@ -141,6 +148,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 <footer>
  <span id="status">Łączenie…</span>
  <span id="armed"></span>
+ <span id="ver" title="Wersja aplikacji (data ostatniej zmiany w kodzie)">Wersja __APP_VERSION__</span>
  <div class="group end">
   <button id="discard" title="Porzuca niezapisane zmiany i wczytuje plik od nowa">Odrzuć zmiany</button>
   <select id="bump" aria-label="Numer wersji kopii" title="Numer wersji kopii: zmiana (środkowa liczba) = zamierzona zmiana w muzyce; poprawka (ostatnia) = techniczna, czego nie da się zrobić w MPC; przebudowa (pierwsza) = duża przeróbka"></select>
@@ -566,6 +574,15 @@ function drawChords(g,X,W){
   }
 }
 
+// siatka: wybrana wartosc, a przy oddaleniu jej wielokrotnosci (linie nie blizej niz 5 px)
+function gridStep(){
+  let q=+$('snap').value;
+  if(q<=1) q=960;
+  const mult=q%60===0&&(BAR%q===0)&&!(q%160===0&&q<960)?2:3;    // triole skladaja sie po 3
+  if(q*pxq<5&&mult===3){q*=3}
+  while(q*pxq<5) q*=2;
+  return q;
+}
 function draw(){
   if(!model) return;
   const s=seq(),sc=$('scroll'),cv=$('cv'),W=sc.clientWidth,H=sc.clientHeight,r=devicePixelRatio||1;
@@ -579,8 +596,8 @@ function draw(){
     if([1,3,6,8,10].includes(n%12)){g.fillStyle='#151619';g.fillRect(0,Y(n),W,rowH)}
     g.fillStyle=n%12===0?'#4a4d57':'#24262b';g.fillRect(0,Y(n)+rowH-1,W,1);
   }
-  const step=BAR*pxq>90?960:BAR*pxq>14?BAR:BAR*4;
-  for(let p=0;p<=s.len;p+=step){const x=X(p);if(x<KEYW||x>W)continue;g.fillStyle=p%(BAR*4)===0?'#5a5e69':p%BAR===0?'#3a3d45':'#292b31';g.fillRect(x,RULER,1,H)}
+  const step=gridStep(),first=Math.max(0,Math.floor(sx/pxq/step)*step);
+  for(let p=first;p<=s.len&&X(p)<=W;p+=step){const x=X(p);if(x<KEYW)continue;g.fillStyle=p%(BAR*4)===0?'#737886':p%BAR===0?'#585d69':p%960===0?'#424650':'#31343c';g.fillRect(x,RULER,1,H)}
   rects=[];
   for(const list of Object.values(pitches)) for(const n of list){
     const x=X(n.s),w=Math.max(2,(n.e-n.s)*pxq-1);if(x+w<KEYW||x>W)continue;
@@ -590,7 +607,7 @@ function draw(){
     paint(g,x,y,w,Math.max(1,h-.5),t.colour,variantOf(t));
     if(n.mute){g.globalAlpha=.7;g.setLineDash([3,2]);g.strokeStyle=t.colour;g.strokeRect(x+.5,y+.5,Math.max(1,w-1),Math.max(1,h-1.5));g.setLineDash([])}
     if(n===hover){g.globalAlpha=1;g.strokeStyle='#fff';g.strokeRect(x-.5,y-.5,w+1,h+.5)}
-    if(n.ev===selected){g.globalAlpha=1;g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x-1,y-1,w+2,h+1);g.lineWidth=1}
+    if(picked.has(n.ev)||n.ev===selected){g.globalAlpha=1;g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x-1,y-1,w+2,h+1);g.lineWidth=1}
     rects.push({x,y,w,h,n});
     if(n.bend){
       // linia: faktycznie brzmiaca wysokosc w czasie
@@ -617,7 +634,7 @@ function draw(){
     }
   }
   if(Player.on||playPos){const x=X(playPos);if(x>=KEYW&&x<W){g.fillStyle='#fff';g.fillRect(x,0,2,H)}}
-  if(drag?.mode==='rect'){
+  if(drag?.mode==='rect'||drag?.mode==='select'){
     const r=drag.rect;g.fillStyle='rgba(232,163,61,.15)';g.fillRect(r.x,r.y,r.w,r.h);
     g.strokeStyle='#e8a33d';g.lineWidth=1;g.strokeRect(r.x+.5,r.y+.5,r.w,r.h);
   }
@@ -643,9 +660,14 @@ sc.onmousemove=ev=>{
   if(n!==hover){hover=n;draw()}
   const at=(x-KEYW+sc.scrollLeft)/pxq,chord=y>=CHORDS-16&&y<RULER&&x>KEYW?harm?.chords.find(c=>at>=c.s&&at<c.e):null;
   if(!n&&!chord){tip.style.display='none';return}
-  tip.textContent=chord?chordInfo(chord):`${n.t}\n${trackOf(n.t).rhythm?'pad '+noteName(n.w):noteName(n.n)+(n.n!==n.w?' (w MPC '+noteName(n.w)+')':'')}   takt ${Math.floor(n.s/BAR)+1}.${Math.floor(n.s%BAR/960)+1}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`+(samplesFor(trackOf(n.t),n)?'\nsample: '+samplesFor(trackOf(n.t),n).map(s=>s.file).join(', '):'')+(n.mute?' · wyciszona':'')+bendText(n);
+  tip.textContent=chord?chordInfo(chord):`${n.t}\n${trackOf(n.t).rhythm?'pad '+noteName(n.w):noteName(n.n)+(n.n!==n.w?' (w MPC '+noteName(n.w)+')':'')}   ${position(n.s)}\ndługość ${((n.e-n.s)/960).toFixed(2)} ćwierćnuty · vel ${Math.round(n.v*127)}`+(samplesFor(trackOf(n.t),n)?'\nsample: '+samplesFor(trackOf(n.t),n).map(s=>s.file).join(', '):'')+(n.mute?' · wyciszona':'')+bendText(n);
   tip.style.display='block';tip.style.left=Math.max(16,Math.min(ev.clientX+12,innerWidth-356))+'px';tip.style.top=Math.min(ev.clientY+12,innerHeight-112)+'px';
 };
+// pozycja jak w MPC: takt.cwiercnuta.pulsy; "poza siatka", gdy nuta nie lezy na wybranej
+function position(at){
+  const q=+$('snap').value,off=q>1?at-Math.round(at/q)*q:0;
+  return `${Math.floor(at/BAR)+1}.${Math.floor(at%BAR/960)+1}.${at%960}`+(off?` (poza siatką ${off>0?'+':''}${off})`:'');
+}
 function bendText(n){
   if(!n.bend) return '';
   const all=n.bend.map(p=>semis(trackOf(n.t),p[1])),f=v=>(v>0?'+':'')+v.toFixed(2);
@@ -676,11 +698,17 @@ function options(sel,list,value){
   if(sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.replaceChildren(...list.map(([v,t])=>new Option(t,v)))}
   sel.value=value;
 }
+const appVersion='__APP_VERSION__';
 async function tick(){
   if(busy) return;busy=true;
   try{
     const st=await (await fetch('/state',{cache:'no-store'})).json();
     const list=[].concat(st.projects||[]);
+    // po instalacji nowszej wersji stare okno odswieza sie samo (o ile nie ma niezapisanych zmian)
+    if(st.app&&st.app!==appVersion){
+      if(!dirty()){location.reload();return}
+      $('ver').textContent='Jest nowsza wersja: zapisz kopię i naciśnij F5';
+    }
     options($('proj'),[['','Bieżący (auto)'],...list.map(p=>[p.id,p.name])],chosenProj);
     const p=list.find(x=>x.id===(chosenProj||st.current));
     if(!p){$('status').textContent='Nie znaleziono projektu – zapisz go w MPC';return}

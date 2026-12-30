@@ -1,12 +1,13 @@
 // Mysz i klawiatura na siatce: przesuwanie widoku, edycja nut, cofanie, odtwarzanie, zapis kopii.
 // Korzysta ze zmiennych index.html (model, seq, rects, pitches...). Plik projektu nie jest zmieniany.
 'use strict';
+let picked=new Set();
 let undoStack=[],redoStack=[],selected=null,drag=null,tool='',playPos=0,loop={a:0,b:0,on:false};
 const EDGE=8;
 const dirty=()=>undoStack.length>0;
 // tracki, ktorych mute w podgladzie rozni sie od zapisanego w projekcie
 const mutedTracks=()=>Object.fromEntries((model?.tracks||[]).filter(t=>isMuted(t)!==t.muted).map(t=>[t.idx,isMuted(t)]));
-function resetHistory(){undoStack=[];redoStack=[];selected=null;Player.stop();playPos=0;buttons()}
+function resetHistory(){undoStack=[];redoStack=[];selected=null;picked.clear();Player.stop();playPos=0;buttons()}
 function buttons(){
   $('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;
   $('export').disabled=$('discard').disabled=!dirty();
@@ -33,7 +34,7 @@ function restore(from,to){
   const all=[].concat(h);
   to.push(all.map(s=>snapshot(s.events)));
   for(const s of all) s.events.splice(0,s.events.length,...structuredClone(s.copy));
-  selected=null;rebuild();
+  selected=null;picked.clear();rebuild();
 }
 function rebuild(){
   model=buildModel(model.data);refresh();buttons();
@@ -46,7 +47,29 @@ function change(n,dt,dp,dlen){
   const e=n.ev,at=n.clip.rep?e.time-n.clip.start:e.time;
   e.time=clipTime(n.clip,at+dt);
   e.note.note=Math.max(0,Math.min(127,e.note.note+dp));
-  e.note.length=Math.max(Math.min(+$('snap').value,120),e.note.length+dlen);
+  if(dlen) e.note.length=Math.max(minLength(),e.note.length+dlen);
+}
+const gridQ=()=>+$('snap').value;
+const minLength=()=>gridQ()>1?gridQ():10;
+// zaznaczone nuty (kazde zdarzenie raz, takze w zapetlonym klipie)
+function chosen(){
+  const events=new Set(picked);if(selected) events.add(selected);
+  const out=new Map();for(const n of seq().notes) if(events.has(n.ev)&&!out.has(n.ev)) out.set(n.ev,n);
+  return [...out.values()];
+}
+const snapshots=notes=>[...new Set(notes.map(n=>n.clip.events))].map(snapshot);
+// poczatek nuty w sekwencji (w jej klipie)
+const startOf=n=>n.clip.rep?n.ev.time-n.clip.start:n.ev.time;
+function quantize(){
+  const q=gridQ(),notes=chosen();
+  if(q<=1){say('Wybierz siatkę');return}
+  if(!notes.length){say('Najpierw zaznacz nuty (narzędzie Zaznacz)');return}
+  const moves=notes.map(n=>[n,Math.round(startOf(n)/q)*q-startOf(n)]).filter(m=>m[1]);
+  if(!moves.length){say('Zaznaczone nuty już są na siatce');return}
+  const h=snapshots(moves.map(m=>m[0]));
+  for(const [n,dt] of moves) change(n,dt,0,0);
+  const keep=[selected,new Set(picked)];commit(h);[selected,picked]=keep;refresh();
+  say('Na siatkę: '+moves.length+' nut');
 }
 function clipFor(name){
   const i=model.seqs.indexOf(seq()),v=model.data.sequences[i].value,len=seq().len;
@@ -66,13 +89,15 @@ function create(at,pitch){
   let w=row?row.w:pitch-(t.base+trans+fixOf(t));
   if(t.type==='keygroup') w-=keygroupShift(t.prog,w).st;
   w=Math.max(0,Math.min(127,w));
-  const h=snapshot(clip.events),len=Math.max(+$('snap').value,120);
+  const h=snapshot(clip.events),len=gridQ()>1?gridQ():240;
   const e={version:2,time:clipTime(clip,at),type:3,channel:1,selected:false,muted:false,invented:false,note:{version:1,note:w,velocity:.7874015748031497,length:len}};
   clip.events.push(e);hidden.delete(armed);selected=e;
   return {h,e,clip,pitch};
 }
 function remove(n){
-  const h=snapshot(n.clip.events);n.clip.events.splice(n.clip.events.indexOf(n.ev),1);selected=null;commit(h);
+  const notes=picked.has(n.ev)?chosen():[n],h=snapshots(notes);
+  for(const x of notes) x.clip.events.splice(x.clip.events.indexOf(x.ev),1);
+  selected=null;picked.clear();commit(h);
 }
 const noteOf=e=>seq().notes.find(n=>n.ev===e);
 
@@ -81,7 +106,7 @@ sc.addEventListener('pointerdown',ev=>{
   const {x,y}=point(ev);
   if(!model||(ev.button>1&&tool!=='bend')||x>sc.clientWidth||y>sc.clientHeight) return;
   $('side').classList.remove('open');
-  const q=ev.button===0&&(tool===''||tool==='draw')?hit(x,y):null;
+  const q=ev.button===0&&(tool===''||tool==='draw'||tool==='select')?hit(x,y):null;
   drag={x:ev.clientX,y:ev.clientY,l:sc.scrollLeft,t:sc.scrollTop,lx:ev.clientX,ly:ev.clientY,ox:ev.clientX,oy:ev.clientY,mode:'pan',moved:false};
   if(y<CHORDS-16&&x>KEYW&&ev.button===0) Object.assign(drag,{mode:'loop',at:tickAt(x)});
   else if(y<RULER) drag.mode='zx';
@@ -95,14 +120,23 @@ sc.addEventListener('pointerdown',ev=>{
     if(!made){drag=null;return}
     Object.assign(drag,made);bendMove(x,y);
   }
+  else if(q&&ev.shiftKey){                        // Shift+klik: dodaj / usun z zaznaczenia
+    if(selected) picked.add(selected);
+    picked.has(q.n.ev)?picked.delete(q.n.ev):picked.add(q.n.ev);selected=null;drag=null;draw();return;
+  }
   else if(q){
-    const n=q.n;selected=n.ev;armed=n.t;
-    Object.assign(drag,{mode:onEdge(q,x)?'resize':'move',n,h:snapshot(n.clip.events),orig:structuredClone(n.ev),pitch:n.n});
+    const n=q.n;if(!picked.has(n.ev)) picked=new Set([n.ev]);
+    selected=n.ev;armed=n.t;
+    const notes=chosen();
+    Object.assign(drag,{mode:onEdge(q,x)?'resize':'move',n,h:snapshots(notes),group:notes.map(m=>({n:m,orig:{...m.ev.note,time:m.ev.time}})),pitch:n.n,at:startOf(n)});
     hear(n);legend();draw();
+  }else if(ev.button===0&&(tool==='select'||ev.shiftKey)){
+    if(!ev.shiftKey){picked.clear();selected=null}
+    Object.assign(drag,{mode:'select',x0:x,y0:y,rect:{x,y,w:0,h:0}});draw();
   }else if(tool==='draw'&&ev.button===0){
-    const q_=+$('snap').value,at=Math.floor(tickAt(x)/q_)*q_,made=create(at,pitchAt(y));
+    const q_=gridQ(),at=Math.floor(tickAt(x)/q_)*q_,made=create(at,pitchAt(y));picked.clear();
     if(made){Object.assign(drag,{mode:'new',at,...made});hear(noteOf(made.e));rebuild()}
-  }else if(selected){selected=null;draw()}
+  }else if(selected||picked.size){selected=null;picked.clear();draw()}
   sc.setPointerCapture(ev.pointerId);ev.preventDefault();
 });
 sc.addEventListener('pointermove',ev=>{
@@ -111,22 +145,24 @@ sc.addEventListener('pointermove',ev=>{
     const q=model&&hit(x,y);
     const grid=x>KEYW&&y>RULER;
     if(x>KEYW&&y<CHORDS-16){sc.style.cursor='col-resize';return}
-    sc.style.cursor=tool&&tool!=='draw'?(grid?'crosshair':''):q?(onEdge(q,x)?'ew-resize':'move'):tool==='draw'&&grid?'crosshair':'';
+    sc.style.cursor=tool&&tool!=='draw'&&tool!=='select'?(grid?'crosshair':''):q?(onEdge(q,x)?'ew-resize':'move'):tool==='draw'&&grid?'crosshair':'';
     return;
   }
   if(Math.abs(ev.clientX-drag.x)+Math.abs(ev.clientY-drag.y)>3) drag.moved=true;
   if(drag.mode==='pan'){sc.scrollLeft=drag.l-(ev.clientX-drag.x);sc.scrollTop=drag.t-(ev.clientY-drag.y);zoomed=true;sc.style.cursor='grabbing'}
   else if(drag.mode==='zx'){if(drag.moved) zoom(Math.exp((ev.clientY-drag.ly)*.01),1,drag.ox,drag.oy)}
   else if(drag.mode==='zy') zoom(1,Math.exp((ev.clientX-drag.lx)*.01),drag.ox,drag.oy);
-  else if(drag.mode==='rect'){drag.rect={x:Math.min(x,drag.x0),y:Math.min(y,drag.y0),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)};draw()}
+  else if(drag.mode==='rect'||drag.mode==='select'){drag.rect={x:Math.min(x,drag.x0),y:Math.min(y,drag.y0),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)};draw()}
   else if(drag.mode==='bend') bendMove(x,y);
   else if(drag.mode==='loop'){if(drag.moved) setLoop(drag.at,tickAt(x))}
   else if(drag.moved&&drag.mode==='new'){
-    drag.e.note.length=Math.max(+$('snap').value,120,snap(tickAt(x)-drag.at));model=buildModel(model.data);refresh();
-  }else if(drag.moved){
-    const dt=snap((ev.clientX-drag.x)/pxq),dp=drag.mode==='move'?-Math.round((ev.clientY-drag.y)/rowH):0;
-    const e=drag.n.ev;e.time=drag.orig.time;e.note.note=drag.orig.note.note;e.note.length=drag.orig.note.length;
-    drag.mode==='move'?change(drag.n,dt,dp,0):change(drag.n,0,0,dt);
+    drag.e.note.length=Math.max(minLength(),gridQ()>1?snap(tickAt(x)-drag.at):Math.round(tickAt(x)-drag.at));model=buildModel(model.data);refresh();
+  }else if(drag.moved&&drag.group){
+    // chwycona nuta trafia na linie siatki, reszta zachowuje odstepy; Alt = bez siatki
+    const raw=Math.round((ev.clientX-drag.x)/pxq),free=ev.altKey||gridQ()<=1,dp=drag.mode==='move'?-Math.round((ev.clientY-drag.y)/rowH):0;
+    const dt=free?raw:drag.mode==='move'?snap(drag.at+raw)-drag.at:snap(raw);
+    for(const {n,orig} of drag.group){n.ev.time=orig.time;n.ev.note.note=orig.note;n.ev.note.length=orig.length}
+    for(const {n} of drag.group) drag.mode==='move'?change(n,dt,dp,0):change(n,0,0,dt);
     model=buildModel(model.data);refresh();
     const pitch=drag.pitch+dp;if(dp&&!trackOf(drag.n.t).rhythm&&pitch!==drag.heard){drag.heard=pitch;Player.preview(pitch)}
   }
@@ -137,8 +173,16 @@ function release(){
   const d=drag;drag=null;sc.style.cursor='';
   if(d.mode==='rect') muteRect(d.rect,tool==='mute');
   else if(d.mode==='bend') commit(d.h);
+  else if(d.mode==='select'){
+    const r=d.rect,inside=rects.filter(q=>q.x<=r.x+r.w&&q.x+q.w>=r.x&&q.y<=r.y+r.h&&q.y+q.h>=r.y);
+    const own=inside.filter(q=>q.n.t===armed);                    // uzbrojony track ma pierwszenstwo
+    for(const q of own.length?own:inside) picked.add(q.n.ev);
+    say(picked.size?'Zaznaczone nuty: '+picked.size:'Nic nie zaznaczono');draw();
+  }
   else if(d.mode==='new') commit(d.h);
-  else if((d.mode==='move'||d.mode==='resize')&&JSON.stringify(d.n.ev)!==JSON.stringify(d.orig)) commit(d.h);
+  else if(d.group&&d.group.some(({n,orig})=>n.ev.time!==orig.time||n.ev.note.note!==orig.note||n.ev.note.length!==orig.length)){
+    const keep=[selected,new Set(picked)];commit(d.h);[selected,picked]=keep;draw();
+  }
   else if(d.mode==='loop'&&d.moved){loop.on=true;saveLoop();buttons();draw();Player.on&&play()}
   else if((d.mode==='zx'||d.mode==='loop')&&!d.moved){
     const b=sc.getBoundingClientRect();
@@ -305,6 +349,14 @@ function setTool(name){
   if(tool&&tool!=='draw'&&!armed) say('Kliknij nazwę tracka, na którym chcesz pracować');
 }
 $('play').onclick=togglePlay;
+$('quantize').onclick=quantize;
+// zmiana siatki ma byc widoczna: przy zbyt duzym oddaleniu przyblizamy
+$('snap').onchange=()=>{
+  if(!model) return;
+  const q=gridQ();
+  if(q>1&&q*pxq<8){const b=sc.getBoundingClientRect();zoom(8/(q*pxq),1,b.left+KEYW,b.top+RULER)}else draw();
+  $('snap').blur();
+};
 const fromStart=()=>{if(!model) return;playPos=bounds()[0];sc.scrollLeft=Math.max(0,playPos*pxq-24);play()};
 $('loop').onclick=toggleLoop;
 $('restart').onclick=fromStart;
@@ -339,11 +391,18 @@ addEventListener('keydown',ev=>{
   else if((ev.ctrlKey||ev.metaKey)&&k==='y'){ev.preventDefault();$('redo').click()}
   else if(k==='l'&&!ev.ctrlKey&&!ev.metaKey) toggleLoop();
   else if(!ev.ctrlKey&&!ev.metaKey&&'bnup'.includes(k)&&k.length===1) setTool({b:'draw',n:'mute',u:'unmute',p:'bend'}[k]);
-  else if(selected){
-    const n=noteOf(selected);if(!n) return;
-    const q=+$('snap').value>1?+$('snap').value:60,move={arrowup:[0,ev.shiftKey?12:1],arrowdown:[0,ev.shiftKey?-12:-1],arrowleft:[-q,0],arrowright:[q,0]}[k];
-    if(k==='delete'||k==='backspace'){ev.preventDefault();remove(n)}
-    else if(move){ev.preventDefault();const h=snapshot(n.clip.events);change(n,move[0],move[1],0);if(move[1]&&!trackOf(n.t).rhythm)Player.preview(n.n+move[1]);commit(h)}
+  else if(k==='v'&&!ev.ctrlKey&&!ev.metaKey) setTool('select');
+  else if(k==='q'&&!ev.ctrlKey&&!ev.metaKey) quantize();
+  else if(selected||picked.size){
+    const notes=chosen();if(!notes.length) return;
+    const n=notes[0],q=gridQ()>1?gridQ():10,move={arrowup:[0,ev.shiftKey?12:1],arrowdown:[0,ev.shiftKey?-12:-1],arrowleft:[-q,0],arrowright:[q,0]}[k];
+    if(k==='delete'||k==='backspace'){ev.preventDefault();picked=new Set(notes.map(x=>x.ev));remove(n)}
+    else if(move){
+      ev.preventDefault();const h=snapshots(notes),keep=[selected,new Set(picked)];
+      for(const x of notes) change(x,move[0],move[1],0);
+      if(move[1]&&!trackOf(n.t).rhythm)Player.preview(n.n+move[1]);
+      commit(h);[selected,picked]=keep;draw();
+    }
   }
 });
 addEventListener('beforeunload',ev=>{if(dirty()){ev.preventDefault();ev.returnValue=''}});

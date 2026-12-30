@@ -45,6 +45,12 @@ function Find-Xpj([string]$root, [int]$depth) {
     } catch { }
 }
 
+# wersja aplikacji = data najnowszego pliku (kopiowanie zachowuje date zmiany)
+function Get-AppVersion {
+    (Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Extension -in '.html', '.js', '.ps1' } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime.ToString('yyyy-MM-dd HH:mm')
+}
+
 function Get-State {
     $recent = @(); $folders = @()
     try {
@@ -92,7 +98,7 @@ function Get-State {
            mtime = [long]($f.LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds }
     })
     $cur = if ($script:current) { Get-Id $script:current } else { '' }
-    @{ current = $cur; projects = $projects; mpc = [bool](Get-Process -Name 'MPC 3' -ErrorAction SilentlyContinue) }
+    @{ app = Get-AppVersion; current = $cur; projects = $projects; mpc = [bool](Get-Process -Name 'MPC 3' -ErrorAction SilentlyContinue) }
 }
 
 function Send-Bytes($ctx, [byte[]]$bytes, [string]$type, [int]$code = 200) {
@@ -202,7 +208,7 @@ while ($true) {
         try {
             if ($ctx.Request.HttpMethod -eq 'POST') { Invoke-Post $ctx }
             else { switch ($ctx.Request.Url.AbsolutePath) {
-                '/' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'index.html'))) 'text/html; charset=utf-8' }
+                '/' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText((Join-Path $dir 'index.html'), [Text.Encoding]::UTF8).Replace('__APP_VERSION__', (Get-AppVersion)))) 'text/html; charset=utf-8' }
                 { $_ -in '/music.js', '/player.js', '/editor.js' } { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir $_.TrimStart('/')))) 'text/javascript; charset=utf-8' }
                 '/skills' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(Get-Skills) -Compress))) 'application/json; charset=utf-8' }
                 '/sample' {

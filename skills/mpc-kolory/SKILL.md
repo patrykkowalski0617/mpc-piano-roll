@@ -22,5 +22,10 @@ Skrypt i szablon leżą w katalogu tego skilla.
 7. Dopisz do `paleta.json` w `zapamietane` przypisania po nazwie tracka i po instrumencie (`nazwa:...`, `instrument:...`).
    Poprawki użytkownika zawsze nadpisują to, co było.
 
+Rodziny kolorów mają być czytelne na pierwszy rzut oka:
+- rytm i bas (czerwienie, róże): stopa, bas, werbel, hihat, perkusja;
+- akordy i melodia (pomarańcze, żółcie): akordy, melodia, lead, arpeggio, wokal;
+- dziwne sample (chłodne): efekty, szumy, audio.
+
 Nie rozjaśniaj ani nie przyciemniaj kolorów poza listą (żółty nie może wyglądać jak beż).
 Na koniec poproś, żeby użytkownik wczytał kopię w MPC.

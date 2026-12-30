@@ -46,7 +46,10 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | oko / prawy klik w tracku | ukryj-pokaż |
 | M / S przy tracku | mute / solo (dowolnie wiele); tylko w podglądzie, nie trafia do kopii |
 | Czyść solo / Czyść mute | wyłącza wszystkie sola / muty (także te z projektu) |
-| przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość |
+| przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość (Alt: bez siatki) |
+| V lub Shift + przeciągnięcie / Shift + klik | zaznaczanie wielu nut |
+| F5 | odświeżenie (po instalacji okno robi to samo; wersja jest w stopce) |
+| Q / Do siatki | wyrównanie zaznaczonych nut do wybranej siatki (1/1–1/64, także triole) |
 | B (Rysuj) + przeciągnięcie | nowa nuta w uzbrojonym tracku |
 | prawy klik w nutę / Delete | usunięcie |
 | strzałki (z Shift: oktawa) | przesuwanie zaznaczonej nuty |
