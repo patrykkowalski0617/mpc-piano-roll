@@ -254,6 +254,7 @@ M.scan=function(text,want){
       if(top&&!top.arr&&text[k]===':'){top.key=text.slice(i+1,j);i=k+1;continue}
       i=j+1;continue;
     }
+    if(c==='t'||c==='f'){const len=c==='t'?4:5,p=path();if(want.test(p)) spans.push({path:p,start:i,end:i+len});i+=len;continue}
     if(c==='{'||c==='['){const p=path();stack.push({arr:c==='[',i:0,key:null,hit:want.test(p)?{path:p,start:i}:null})}
     else if(c==='}'||c===']'){const f=stack.pop();if(f.hit){f.hit.end=i+1;spans.push(f.hit)}if(!stack.length) break}
     else if(c===','){const top=stack[stack.length-1];if(top?.arr) top.i++}
@@ -269,12 +270,21 @@ M.scan=function(text,want){
 const splice=(text,edits)=>{let out=text;for(const e of edits.slice().sort((x,y)=>y.start-x.start)) out=out.slice(0,e.start)+e.next+out.slice(e.end);return out};
 M.colourSpans=text=>M.scan(text,/^data\.tracks\.\d+\.colour$/).map(s=>({...s,track:+s.path.split('.')[2],value:+text.slice(s.start,s.end)}));
 
+// mutes: {indeks tracka w data.tracks: true/false}; jak M w MPC ustawia mute tracka i programu
+M.writeMutes=function(text,mutes){
+  const edits=M.scan(text,/^data\.tracks\.\d+(\.program\.mixable)?\.mute$/).filter(s=>s.path.split('.')[2] in mutes)
+    .map(s=>({...s,next:String(!!mutes[s.path.split('.')[2]])}));
+  return splice(text,edits);
+};
+
 // ---------- zapis nut ----------
 // data: obiekt po edycjach. Niezmienione zdarzenia zachowuja oryginalny tekst, w zmienionych podmieniamy tylko liczby.
 const clean=e=>JSON.stringify(e,(k,v)=>k==='_src'?undefined:v);
 const float=v=>Number.isInteger(v)?v+'.0':String(v);
+// nowy punkt automatyki (pitch bend); wartosc zawsze z kropka, bo MPC inaczej czyta 0
+const automation=e=>`{"version": 2, "time": ${e.time}, "type": ${e.type}, "channel": 0, "selected": false, "muted": false, "invented": ${!!e.invented}, "automation": {"note": ${e.automation.note}, "value": ${float(e.automation.value)}, "parameter": ${e.automation.parameter}}}`;
 function patchNote(slice,e){
-  return slice.replace(/("time":\s*)\d+/,(_,p)=>p+e.time).replace(/("note":\s*)\d+/,(_,p)=>p+e.note.note)
+  return slice.replace(/("muted":\s*)(true|false)/,(_,p)=>p+!!e.muted).replace(/("time":\s*)\d+/,(_,p)=>p+e.time).replace(/("note":\s*)\d+/,(_,p)=>p+e.note.note)
     .replace(/("length":\s*)\d+/,(_,p)=>p+e.note.length).replace(/("velocity":\s*)[\d.eE+-]+/,(_,p)=>p+float(e.note.velocity));
 }
 // nowa nuta: wzor z istniejacej, bez jej mikrotonow, ratchetu i prawdopodobienstwa
@@ -293,8 +303,9 @@ M.writeNotes=function(text,data){
   const edits=changed.map(c=>{
     const orig=before[after.indexOf(c)].events,own=i=>slice(byPath.get(c.path+'.'+i));
     const template=orig.findIndex(e=>e.type===3);
-    const items=c.events.slice().sort((x,y)=>x.time-y.time).map(e=>{
+    const items=c.events.slice().sort((x,y)=>x.time-y.time||(x.note?1:0)-(y.note?1:0)).map(e=>{
       const i=e._src;
+      if(i==null&&e.automation) return automation(e);
       if(i!=null) return clean(orig[i])===clean(e)?own(i):patchNote(own(i),e);
       const base=template>=0?own(template):sample;
       if(!base) throw new Error('brak wzoru nuty w projekcie');

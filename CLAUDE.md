@@ -25,6 +25,9 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Nie sprawdzone: otwarcie zapisanej kopii w samym MPC 3, przyciski skilli (klik), dźwięk odtwarzacza, prawdziwy touchpad.
 - Przyciski skilli uruchamiają Claude Code (subskrypcja, bez API); skille pisane pod Cowork, launcher dodaje im instrukcję.
 
+## Wersjonowanie kopii
+- `v-36.1.0` = duża przebudowa . zamierzona zmiana w muzyce . poprawka techniczna (czego nie da się zrobić w MPC). Stare `v-36` = 36.0.0. Logika w `Get-VersionName` (`app/server.ps1`), ta sama reguła w notce dla skilli.
+
 ## Cel (słowami użytkownika, skrótowo)
 - "Wszystkie tracki na jednym piano rollu", w kolorach tracków; perkusja i pozostałe tracki też, z przełącznikami melodyczne/rytmiczne. MPC 3 nie pokazuje tego sam.
 - Ma działać przy zapisie z MPC One (bez klawiatury) i z MPC 3, bez ręcznego odświeżania i wybierania plików.

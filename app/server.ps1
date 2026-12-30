@@ -125,15 +125,29 @@ function Find-Claude {
 }
 function Send-Text($ctx, [string]$text, [int]$code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) 'text/plain; charset=utf-8' $code }
 
-# kopia projektu pod nowa nazwa; oryginal i istniejace pliki nie sa nadpisywane
-function Save-Copy([string]$path, [IO.Stream]$body, [string]$kind) {
-    if (@('kolory', 'edycja') -notcontains $kind) { $kind = 'kopia' }
+# wersja w nazwie: duza.zmiana.poprawka (np. "Utwor v-36.1.0"); stare "v-36" to 36.0.0.
+# duza = przebudowa, zmiana = zamierzona zmiana w muzyce, poprawka = techniczna (to, czego nie da sie zrobic w MPC)
+function Get-VersionName([string]$path, [string]$bump) {
+    $folder = [IO.Path]::GetDirectoryName($path)
+    $base = [IO.Path]::GetFileNameWithoutExtension($path) -replace '( (kolory|edycja)( \d+)?)+$', ''
+    if ($base -match '^(.*(?<![A-Za-z])v-?)(\d+)(?:\.(\d+))?(?:\.(\d+))?(.*)$') {
+        $prefix = $matches[1]; $a = [int]$matches[2]; $b = [int]$matches[3]; $c = [int]$matches[4]; $suffix = [string]$matches[5]
+    } else { $prefix = "$base v-"; $a = 1; $b = 0; $c = 0; $suffix = '' }
+    while ($true) {
+        if ($bump -eq 'major') { $a++; $b = 0; $c = 0 } elseif ($bump -eq 'patch') { $c++ } else { $b++; $c = 0 }
+        $names = @("$prefix$a.$b.$c$suffix")
+        if ($b -eq 0 -and $c -eq 0) { $names += "$prefix$a$suffix" }   # stary zapis bez kropek zajmuje ten numer
+        $taken = $names | Where-Object { (Test-Path -LiteralPath (Join-Path $folder "$_.xpj")) -or (Test-Path -LiteralPath (Join-Path $folder "${_}_[ProjectData]")) }
+        if (-not $taken) { return $names[0] }
+    }
+}
+
+# kopia projektu jako nowa wersja; oryginal i istniejace pliki nie sa nadpisywane
+function Save-Copy([string]$path, [IO.Stream]$body, [string]$bump) {
+    if (@('major', 'minor', 'patch') -notcontains $bump) { $bump = 'minor' }
     $folder = [IO.Path]::GetDirectoryName($path); $base = [IO.Path]::GetFileNameWithoutExtension($path)
-    $n = 1
-    do {
-        $name = if ($n -eq 1) { "$base $kind" } else { "$base $kind $n" }
-        $target = Join-Path $folder "$name.xpj"; $data = Join-Path $folder "${name}_[ProjectData]"; $n++
-    } while ((Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $data))
+    $name = Get-VersionName $path $bump
+    $target = Join-Path $folder "$name.xpj"; $data = Join-Path $folder "${name}_[ProjectData]"
     $source = Join-Path $folder "${base}_[ProjectData]"
     if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $data -Recurse }
     $fs = [IO.File]::Open($target, 'CreateNew', 'Write')
@@ -150,7 +164,7 @@ function Invoke-Post($ctx) {
     $path = $script:ids[[string]$ctx.Request.QueryString['id']]
     if (-not $path) { Send-Text $ctx 'nie znam tego projektu' 404; return }
     switch ($ctx.Request.Url.AbsolutePath) {
-        '/copy' { Send-Text $ctx (Save-Copy $path $ctx.Request.InputStream ([string]$ctx.Request.QueryString['kind'])) }
+        '/copy' { Send-Text $ctx (Save-Copy $path $ctx.Request.InputStream ([string]$ctx.Request.QueryString['bump'])) }
         '/skill' {
             $name = [string]$ctx.Request.QueryString['name']
             if (-not (Get-Skills | Where-Object { $_.name -eq $name })) { Send-Text $ctx 'nie ma takiego skilla' 404; return }
@@ -160,7 +174,11 @@ function Invoke-Post($ctx) {
             $note = 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
                 'Oknem MPC nie sterujesz: gdy trzeba zapisac, wczytac albo wyeksportowac w MPC, popros o to uzytkownika. ' +
                 'Zanim cokolwiek zmienisz, dopytaj po polsku o to, czego brakuje (tracki, sekwencja, styl, zakres). ' +
-                'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData.'
+                'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData. ' +
+                'Nazwa wersji ma trzy liczby, np. v-36.1.0 (stare v-36 to 36.0.0): pierwsza rosnie przy duzej przebudowie, ' +
+                'druga przy zamierzonej zmianie w muzyce (nowy track, edycja nut, brzmienia, aranzu), trzecia przy poprawce technicznej ' +
+                '(to, czego uzytkownik nie moze zrobic sam w MPC, np. kolory lub naprawa pliku). Nizsze liczby zeruj, nie zajmuj istniejacej nazwy, ' +
+                'w razie watpliwosci zapytaj.'
             Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path . $note`"" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
             Send-Text $ctx 'ok'
         }
@@ -184,6 +202,13 @@ while ($true) {
                 '/' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'index.html'))) 'text/html; charset=utf-8' }
                 { $_ -in '/music.js', '/player.js', '/editor.js' } { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir $_.TrimStart('/')))) 'text/javascript; charset=utf-8' }
                 '/skills' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(Get-Skills) -Compress))) 'application/json; charset=utf-8' }
+                '/versions' {
+                    $path = $script:ids[[string]$ctx.Request.QueryString['id']]
+                    if ($path) {
+                        $v = @{ major = Get-VersionName $path 'major'; minor = Get-VersionName $path 'minor'; patch = Get-VersionName $path 'patch' }
+                        Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $v -Compress))) 'application/json; charset=utf-8'
+                    } else { Send-Bytes $ctx ([byte[]]@()) 'text/plain' 404 }
+                }
                 '/state' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((Get-State | ConvertTo-Json -Depth 4 -Compress))) 'application/json' }
                 '/project' {
                     $path = $script:ids[[string]$ctx.Request.QueryString['id']]

@@ -1,14 +1,19 @@
 // Mysz i klawiatura na siatce: przesuwanie widoku, edycja nut, cofanie, odtwarzanie, zapis kopii.
 // Korzysta ze zmiennych index.html (model, seq, rects, pitches...). Plik projektu nie jest zmieniany.
 'use strict';
-let undoStack=[],redoStack=[],selected=null,drag=null,drawMode=false,playPos=0;
+let undoStack=[],redoStack=[],selected=null,drag=null,tool='',playPos=0,loop={a:0,b:0,on:false};
 const EDGE=8;
 const dirty=()=>undoStack.length>0;
+// tracki, ktorych mute w podgladzie rozni sie od zapisanego w projekcie
+const mutedTracks=()=>Object.fromEntries((model?.tracks||[]).filter(t=>isMuted(t)!==t.muted).map(t=>[t.idx,isMuted(t)]));
 function resetHistory(){undoStack=[];redoStack=[];selected=null;Player.stop();playPos=0;buttons()}
 function buttons(){
   $('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;
   $('export').disabled=$('discard').disabled=!dirty();
-  $('play').textContent=Player.on?'■ Stop':'▶ Graj';
+  $('loop').setAttribute('aria-pressed',loop.on);
+  $('exportmute').disabled=!model||(!dirty()&&!Object.keys(mutedTracks()).length);
+  const p=$('play'),label=Player.on?'Zatrzymaj':'Graj';
+  p.setAttribute('aria-label',label);p.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(Player.on?'M5 5h14v14H5z':'M6 4l14 8-14 8z')+'"/></svg>';
 }
 const snap=p=>{const q=+$('snap').value;return Math.round(p/q)*q};
 const point=ev=>{const b=sc.getBoundingClientRect();return {x:ev.clientX-b.left,y:ev.clientY-b.top}};
@@ -25,7 +30,9 @@ const onEdge=(q,x)=>x>=q.x+q.w-Math.min(EDGE,q.w/3);
 const snapshot=events=>({events,copy:structuredClone(events)});
 function restore(from,to){
   const h=from.pop();if(!h) return;
-  to.push(snapshot(h.events));h.events.splice(0,h.events.length,...structuredClone(h.copy));
+  const all=[].concat(h);
+  to.push(all.map(s=>snapshot(s.events)));
+  for(const s of all) s.events.splice(0,s.events.length,...structuredClone(s.copy));
   selected=null;rebuild();
 }
 function rebuild(){
@@ -72,17 +79,27 @@ const noteOf=e=>seq().notes.find(n=>n.ev===e);
 // ---------- mysz ----------
 sc.addEventListener('pointerdown',ev=>{
   const {x,y}=point(ev);
-  if(!model||ev.button>1||x>sc.clientWidth||y>sc.clientHeight) return;
+  if(!model||(ev.button>1&&tool!=='bend')||x>sc.clientWidth||y>sc.clientHeight) return;
   $('side').classList.remove('open');
-  const q=ev.button===0?hit(x,y):null;
+  const q=ev.button===0&&(tool===''||tool==='draw')?hit(x,y):null;
   drag={x:ev.clientX,y:ev.clientY,l:sc.scrollLeft,t:sc.scrollTop,lx:ev.clientX,ly:ev.clientY,ox:ev.clientX,oy:ev.clientY,mode:'pan',moved:false};
-  if(y<RULER) drag.mode='zx';
+  if(y<CHORDS-16&&x>KEYW&&ev.button===0) Object.assign(drag,{mode:'loop',at:tickAt(x)});
+  else if(y<RULER) drag.mode='zx';
   else if(x<KEYW) drag.mode='zy';
+  else if((tool==='mute'||tool==='unmute')&&ev.button===0){
+    if(!armed){say('Najpierw kliknij nazwę tracka');drag=null;return}
+    Object.assign(drag,{mode:'rect',x0:x,y0:y,rect:{x,y,w:0,h:0}});
+  }
+  else if(tool==='bend'){
+    const made=bendStart(x,y,ev.button===2);
+    if(!made){drag=null;return}
+    Object.assign(drag,made);bendMove(x,y);
+  }
   else if(q){
     const n=q.n;selected=n.ev;armed=n.t;
     Object.assign(drag,{mode:onEdge(q,x)?'resize':'move',n,h:snapshot(n.clip.events),orig:structuredClone(n.ev),pitch:n.n});
     hear(n);legend();draw();
-  }else if(drawMode&&ev.button===0){
+  }else if(tool==='draw'&&ev.button===0){
     const q_=+$('snap').value,at=Math.floor(tickAt(x)/q_)*q_,made=create(at,pitchAt(y));
     if(made){Object.assign(drag,{mode:'new',at,...made});hear(noteOf(made.e));rebuild()}
   }else if(selected){selected=null;draw()}
@@ -92,13 +109,18 @@ sc.addEventListener('pointermove',ev=>{
   const {x,y}=point(ev);
   if(!drag){
     const q=model&&hit(x,y);
-    sc.style.cursor=q?(onEdge(q,x)?'ew-resize':'move'):drawMode&&x>KEYW&&y>RULER?'crosshair':'';
+    const grid=x>KEYW&&y>RULER;
+    if(x>KEYW&&y<CHORDS-16){sc.style.cursor='col-resize';return}
+    sc.style.cursor=tool&&tool!=='draw'?(grid?'crosshair':''):q?(onEdge(q,x)?'ew-resize':'move'):tool==='draw'&&grid?'crosshair':'';
     return;
   }
   if(Math.abs(ev.clientX-drag.x)+Math.abs(ev.clientY-drag.y)>3) drag.moved=true;
   if(drag.mode==='pan'){sc.scrollLeft=drag.l-(ev.clientX-drag.x);sc.scrollTop=drag.t-(ev.clientY-drag.y);zoomed=true;sc.style.cursor='grabbing'}
   else if(drag.mode==='zx'){if(drag.moved) zoom(Math.exp((ev.clientY-drag.ly)*.01),1,drag.ox,drag.oy)}
   else if(drag.mode==='zy') zoom(1,Math.exp((ev.clientX-drag.lx)*.01),drag.ox,drag.oy);
+  else if(drag.mode==='rect'){drag.rect={x:Math.min(x,drag.x0),y:Math.min(y,drag.y0),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)};draw()}
+  else if(drag.mode==='bend') bendMove(x,y);
+  else if(drag.mode==='loop'){if(drag.moved) setLoop(drag.at,tickAt(x))}
   else if(drag.moved&&drag.mode==='new'){
     drag.e.note.length=Math.max(+$('snap').value,120,snap(tickAt(x)-drag.at));model=buildModel(model.data);refresh();
   }else if(drag.moved){
@@ -113,9 +135,12 @@ sc.addEventListener('pointermove',ev=>{
 function release(){
   if(!drag) return;
   const d=drag;drag=null;sc.style.cursor='';
-  if(d.mode==='new') commit(d.h);
+  if(d.mode==='rect') muteRect(d.rect,tool==='mute');
+  else if(d.mode==='bend') commit(d.h);
+  else if(d.mode==='new') commit(d.h);
   else if((d.mode==='move'||d.mode==='resize')&&JSON.stringify(d.n.ev)!==JSON.stringify(d.orig)) commit(d.h);
-  else if(d.mode==='zx'&&!d.moved){
+  else if(d.mode==='loop'&&d.moved){loop.on=true;saveLoop();buttons();draw();Player.on&&play()}
+  else if((d.mode==='zx'||d.mode==='loop')&&!d.moved){
     const b=sc.getBoundingClientRect();
     playPos=Math.max(0,Math.min(seq().len,snap(tickAt(d.x-b.left))));
     Player.on?play():draw();
@@ -124,10 +149,77 @@ function release(){
 sc.addEventListener('pointerup',release);
 sc.addEventListener('pointercancel',release);
 sc.addEventListener('contextmenu',ev=>{
+  if(tool==='bend'){ev.preventDefault();return}
   const {x,y}=point(ev),q=hit(x,y);if(!q) return;
   ev.preventDefault();armed=q.n.t;remove(q.n);
 });
-sc.addEventListener('dblclick',ev=>{const {x,y}=point(ev);if(model&&!drawMode&&!hit(x,y)) refresh(true)});
+sc.addEventListener('dblclick',ev=>{const {x,y}=point(ev);if(model&&!tool&&!hit(x,y)) refresh(true)});
+
+// ---------- mute nut prostokatem (uzbrojony track) ----------
+function muteRect(r,on){
+  const found=rects.filter(q=>q.n.t===armed&&q.x<=r.x+r.w&&q.x+q.w>=r.x&&q.y<=r.y+r.h&&q.y+q.h>=r.y&&!!q.n.ev.muted!==on);
+  if(!found.length){draw();return}
+  const snaps=new Map();for(const q of found) if(!snaps.has(q.n.clip.events)) snaps.set(q.n.clip.events,snapshot(q.n.clip.events));
+  for(const q of found) q.n.ev.muted=on;
+  Player.silence(name=>name===armed&&on);
+  commit([...snaps.values()]);
+}
+
+// ---------- rysowanie pitch bendu ----------
+const isBend=e=>e.type===1&&e.automation?.parameter===128&&e.automation.note>=256;
+const bendValue=(events,at)=>events.filter(e=>isBend(e)&&e.time<=at).sort((a,b)=>a.time-b.time).at(-1)?.automation.value??.5;
+const bendEvent=(time,value,invented=false)=>({version:2,time,type:1,channel:0,selected:false,muted:false,invented,automation:{note:256,value,parameter:128}});
+// punkt wyjscia: nuta uzbrojonego tracka pod kursorem (najblizsza wysokoscia)
+function bendStart(x,y,erase){
+  if(!armed){say('Najpierw kliknij nazwę tracka');return null}
+  if(trackOf(armed).rhythm){say('Bend rysuje się tylko na trackach melodycznych');return null}
+  const at=tickAt(x),p=pitchAt(y);
+  const n=seq().notes.filter(n=>n.t===armed&&at>=n.s&&at<n.e).sort((a,b)=>Math.abs(a.n-p)-Math.abs(b.n-p))[0];
+  if(!n){say('Zacznij na nucie tracka '+armed);return null}
+  return {mode:'bend',n,erase,h:snapshot(n.clip.events),step:Math.max(30,Math.min(120,+$('snap').value/4)),points:new Map(),last:null};
+}
+function bendMove(x,y){
+  const d=drag,n=d.n,t=trackOf(n.t),[up,down]=rangeOf(t);
+  const row=RULER+(hi-n.n+.5)*rowH-sc.scrollTop;
+  let st=d.erase?0:Math.max(-down,Math.min(up,(row-y)/rowH));
+  if(Math.abs(st-Math.round(st))<.2) st=Math.round(st);
+  const v=Math.round((.5+(st?st/(st>0?up:down):0)/2)*1e6)/1e6;
+  const at=Math.max(n.s,Math.min(n.e-1,tickAt(x))),k=Math.floor((at-n.s)/d.step),from=d.last??k;
+  const fromV=d.lastV??v;
+  for(let i=Math.min(from,k);i<=Math.max(from,k);i++) d.points.set(i,k===from?v:Math.round((fromV+(v-fromV)*(i-from)/(k-from))*1e6)/1e6);
+  d.last=k;d.lastV=v;
+  const keys=[...d.points.keys()],a=n.s+Math.min(...keys)*d.step,b=Math.min(n.e,n.s+(Math.max(...keys)+1)*d.step);
+  const orig=d.h.copy,ca=clipTime(n.clip,a),cb=ca+(b-a),after=bendValue(orig,cb);
+  const kept=orig.filter(e=>!(isBend(e)&&e.time>=ca&&e.time<=cb)).map(e=>structuredClone(e));
+  if(!orig.some(isBend)) kept.push(bendEvent(0,.5,true));
+  let prev=bendValue(orig,ca-1);
+  for(const i of keys.sort((p,q)=>p-q)){const val=d.points.get(i);if(val!==prev) kept.push(bendEvent(ca+(n.s+i*d.step-a),val));prev=val}
+  if(after!==prev) kept.push(bendEvent(cb,after));
+  n.clip.events.splice(0,n.clip.events.length,...kept.sort((p,q)=>p.time-q.time));
+  model=buildModel(model.data);refresh();
+}
+
+// ---------- petla (jak w aranzerze MPC: pasek nad siatka), cale takty ----------
+const loopKey=()=>'loop:'+lastName+':'+seq().key;
+function setLoop(p,q){
+  const len=seq().len,a=Math.max(0,Math.floor(Math.min(p,q)/BAR)*BAR),b=Math.min(len,Math.ceil(Math.max(p,q)/BAR)*BAR);
+  loop={a:Math.min(a,len-BAR),b:Math.max(b,a+BAR),on:loop.on||true};draw();
+}
+// bez wlasnego ustawienia: petla zapisana w sekwencji, jesli obejmuje tylko jej czesc
+function loadLoop(){
+  const s=seq(),own=store.get(loopKey(),null);
+  if(own) loop=own;
+  else{const part=s.loopEnd>s.loopStart&&(s.loopStart>0||s.loopEnd<s.len);loop={a:part?s.loopStart:0,b:part?s.loopEnd:0,on:part&&s.loopOn}}
+  if(loop.b>s.len||loop.a>=loop.b) loop={a:0,b:0,on:false};
+  buttons();
+}
+const saveLoop=()=>store.set(loopKey(),loop);
+const bounds=()=>loop.on&&loop.b>loop.a?[loop.a,loop.b]:[0,seq().len];
+function toggleLoop(){
+  if(!model) return;
+  if(!(loop.b>loop.a)){const a=Math.floor(Math.min(playPos,seq().len-1)/BAR)*BAR;loop={a,b:Math.min(seq().len,a+4*BAR),on:false}}
+  loop.on=!loop.on;saveLoop();buttons();draw();Player.on&&play();
+}
 
 // ---------- odtwarzanie ----------
 // perkusja dostaje rodzaj brzmienia z nazwy tracka
@@ -143,42 +235,64 @@ function single(notes){
 }
 function audible(){
   // solo gra niezaleznie od widocznosci; bez solo: to, co widac i nie jest wyciszone
-  const loud=seq().notes.filter(n=>solos.size?solos.has(n.t):visible(n)&&!isMuted(trackOf(n.t)));
+  const loud=seq().notes.filter(n=>!n.mute&&(solos.size?solos.has(n.t):visible(n)&&!isMuted(trackOf(n.t))));
   return (Player.flat?single(loud):loud).map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n.bend?{...n,glide:n.bend.map(p=>[p[0],semis(trackOf(n.t),p[1])])}:n);
 }
 function hear(n){if(!n)return;trackOf(n.t).rhythm?Player.previewDrum(drumKind(n.t)):Player.preview(n.n)}
 function play(){
   const s=seq();
   Player.init();for(const n of s.notes) if(!trackOf(n.t).rhythm) Player.load(Player.root(n.n));
-  Player.start(audible,s.len,s.bpm||120,playPos,p=>{
+  Player.start(audible,bounds,s.bpm||120,playPos,p=>{
     playPos=p;
     const x=KEYW+p*pxq-sc.scrollLeft;
     if(!drag&&(x>sc.clientWidth-24||x<KEYW)) sc.scrollLeft=p*pxq-24;
-    draw();
+    draw();drawMeters();
   }).then(()=>{if(Player.offline) say('Brak próbek pianina (internet) – gra syntezator')});
   buttons();
 }
-function togglePlay(){if(!model) return;if(Player.on){Player.stop();draw();buttons()}else play()}
+function togglePlay(){if(!model) return;if(Player.on){Player.stop();draw();drawMeters();buttons()}else play()}
 
 // ---------- przyciski i klawisze ----------
-function setDraw(on){drawMode=on;$('draw').setAttribute('aria-pressed',on)}
+function setTool(name){
+  tool=tool===name?'':name;
+  for(const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tool);
+  if(tool&&tool!=='draw'&&!armed) say('Kliknij nazwę tracka, na którym chcesz pracować');
+}
 $('play').onclick=togglePlay;
-$('draw').onclick=()=>setDraw(!drawMode);
+const fromStart=()=>{if(!model) return;playPos=bounds()[0];sc.scrollLeft=Math.max(0,playPos*pxq-24);play()};
+$('loop').onclick=toggleLoop;
+$('restart').onclick=fromStart;
+for(const b of document.querySelectorAll('[data-tool]')) b.onclick=()=>setTool(b.dataset.tool);
 $('undo').onclick=()=>restore(undoStack,redoStack);
 $('redo').onclick=()=>restore(redoStack,undoStack);
 $('discard').onclick=()=>{resetHistory();loadedKey='';tick()};
-$('export').onclick=async()=>{
-  $('export').disabled=true;say('Zapisuję kopię…');
-  try{const name=await saveCopy(Music.writeNotes(shownText,model.data),'edycja');undoStack=[];redoStack=[];buttons();say('Zapisano „'+name+'” – otwórz w MPC')}
-  catch(e){say('Kopia nieudana: '+e.message);buttons()}
-};
+// bez mutow: kazda nuta dostaje mute taki, jak w pliku (nowe nuty sa niewyciszone)
+function withoutMutes(data){
+  const copy=structuredClone(data),orig=JSON.parse(shownText.slice(shownText.indexOf('{'))).data;
+  copy.sequences.forEach((s,i)=>s.value.trackClipMaps.forEach((map,j)=>map.forEach((c,k)=>{
+    const before=orig.sequences[i].value.trackClipMaps[j][k].value.eventList?.events;
+    for(const e of c.value.eventList?.events||[]) if(e.note) e.muted=e._src!=null?!!before[e._src].muted:false;
+  })));
+  return copy;
+}
+async function exportCopy(mutes){
+  $('export').disabled=$('exportmute').disabled=true;say('Zapisuję kopię…');
+  try{
+    let text=Music.writeNotes(shownText,mutes?model.data:withoutMutes(model.data));
+    if(mutes) text=Music.writeMutes(text,mutedTracks());
+    const name=await saveCopy(text,$('bump').value||'minor');undoStack=[];redoStack=[];say('Zapisano „'+name+'” – otwórz w MPC');
+  }catch(e){say('Kopia nieudana: '+e.message)}
+  buttons();
+}
+$('export').onclick=()=>exportCopy(false);$('exportmute').onclick=()=>exportCopy(true);
 addEventListener('keydown',ev=>{
   if(!model||ev.target.matches('input,select')) return;
   const k=ev.key.toLowerCase();
-  if(k===' '){ev.preventDefault();togglePlay()}
+  if(k===' '){ev.preventDefault();ev.shiftKey?fromStart():togglePlay()}
   else if((ev.ctrlKey||ev.metaKey)&&k==='z'){ev.preventDefault();ev.shiftKey?$('redo').click():$('undo').click()}
   else if((ev.ctrlKey||ev.metaKey)&&k==='y'){ev.preventDefault();$('redo').click()}
-  else if(k==='b'&&!ev.ctrlKey) setDraw(!drawMode);
+  else if(k==='l'&&!ev.ctrlKey&&!ev.metaKey) toggleLoop();
+  else if(!ev.ctrlKey&&!ev.metaKey&&'bnup'.includes(k)&&k.length===1) setTool({b:'draw',n:'mute',u:'unmute',p:'bend'}[k]);
   else if(selected){
     const n=noteOf(selected);if(!n) return;
     const q=+$('snap').value>1?+$('snap').value:60,move={arrowup:[0,ev.shiftKey?12:1],arrowdown:[0,ev.shiftKey?-12:-1],arrowleft:[-q,0],arrowright:[q,0]}[k];

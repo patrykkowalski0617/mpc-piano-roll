@@ -21,7 +21,18 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 - Widok odświeża się po każdym **Save** (z MPC One lub z MPC 3). Dopóki masz niezapisane zmiany, nie przeładowuje się sam.
 - Lista pokazuje tracki z numerem z MPC i ikoną typu; przełączniki **Melodyczne** / **Rytmiczne**. Perkusja ma własne wiersze pod nutami.
 - Nad siatką akordy takt po takcie; przycisk z tonacją otwiera skalę, wszystkie akordy i odstępstwa.
-- **Kopia z unikalnymi kolorami** i **Zapisz kopię ze zmianami** tworzą nowy plik obok oryginału (z `_[ProjectData]`).
+- Kopie to nowe pliki obok oryginału (z `_[ProjectData]`): **Kopia: tylko nuty** (mute jak w projekcie), **Kopia: nuty i mute**, **Kopia z unikalnymi kolorami**.
+- Wyciszone nuty są blade i nie grają. Pod każdym trackiem pasek pokazuje poziom dźwięku.
+
+### Numery wersji kopii
+
+`v-36.1.0` = duża.zmiana.poprawka (stare `v-36` to 36.0.0). Numer wybierasz obok przycisków zapisu.
+
+| Liczba | Kiedy |
+|---|---|
+| pierwsza | duża przebudowa (aranż, tempo, tonacja) |
+| druga (domyślnie) | zamierzona zmiana w muzyce: nowy track, nuty, bend, brzmienie, mute w aranżu |
+| trzecia | poprawka techniczna, czego nie da się zrobić w MPC (kolory, naprawa pliku) |
 - **Skille** otwierają okno Claude Code z wybranym skillem MPC i bieżącym projektem (wymaga rozszerzenia Claude Code i zalogowanej subskrypcji).
 
 | Akcja | Efekt |
@@ -39,7 +50,11 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | prawy klik w nutę / Delete | usunięcie |
 | strzałki (z Shift: oktawa) | przesuwanie zaznaczonej nuty |
 | Ctrl + Z / Ctrl + Y | cofnij / ponów |
-| spacja, klik w linijkę taktów | odtwarzanie, ustawienie startu |
+| spacja / Shift + spacja | graj–stop / graj od początku |
+| klik w linijkę taktów | ustawienie startu |
+| przeciągnięcie po numerach taktów / L | zaznaczenie pętli (całe takty) / włącz–wyłącz pętlę |
+| N / U + prostokąt | wyciszenie / przywrócenie nut uzbrojonego tracka |
+| P + przeciągnięcie po nucie | rysowanie pitch bendu (prawy przycisk zeruje) |
 
 Odtwarzacz to podgląd: melodia gra samplami fortepianu [Salamander Grand Piano](https://tonejs.github.io/audio/salamander/) (Alexander Holm, CC-BY; bez internetu prosty syntezator), perkusja dźwiękami syntetycznymi. Nie są to brzmienia z projektu. Poziomy miksera i automatyka z projektu nie są brane pod uwagę. **Równa głośność** (domyślnie włączona) pomija też velocity i gra unisono z kilku tracków jako jedną nutę.
 
