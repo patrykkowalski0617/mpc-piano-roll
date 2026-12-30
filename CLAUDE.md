@@ -20,7 +20,8 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Klawiatura fortepianu i ikona według proporcji z https://github.com/patrykkowalski0617/react-piano-keyboard.
 
 ## Stan
-- Po każdej zmianie zawsze otwarte nowe okno (robi to `INSTALUJ.bat`); użytkownik ogląda ostatnie. Wersja w stopce = data najnowszego pliku app; starsze okna odświeżają się same.
+- Po każdej zmianie zawsze otwarte nowe okno (robi to `INSTALUJ.bat`); użytkownik ogląda ostatnie. W stopce i tytule okna `MPC Piano Roll vX.Y.Z` z `app/version.txt`; starsze okna odświeżają się same.
+- Przy każdej zmianie w `app/` podbij `app/version.txt` (SemVer): duża przebudowa X, nowa funkcja Y, poprawka Z.
 - Siatka 1/1-1/64 + triole: pełnej listy Timing Correct z MPC 3 nie udało się potwierdzić w dokumentacji.
 - Strojenie czytane z pliku (`Music.pluginShift`): Hype Transpose, Odyssey przełącznik + Coarse VCO, Electric nie ma. Zasięg ±2 oktawy przełącznika Odyssey to założenie, niesprawdzone słuchem (`Odyssey solo` = -24).
 - Nazwy nut jak w MPC: MIDI 60 = C3.

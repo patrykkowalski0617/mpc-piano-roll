@@ -5,6 +5,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Pr
 copy /y "%~dp0app\server.ps1" "%T%\" >nul || goto err
 copy /y "%~dp0app\index.html" "%T%\" >nul || goto err
 copy /y "%~dp0app\*.js" "%T%\" >nul || goto err
+copy /y "%~dp0app\version.txt" "%T%\" >nul || goto err
 copy /y "%~dp0app\run.vbs" "%T%\" >nul || goto err
 copy /y "%~dp0app\icon.ico" "%T%\" >nul || goto err
 rem skill kolorow; paleta.json z zapamietanymi przypisaniami nie jest nadpisywana
