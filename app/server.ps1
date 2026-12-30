@@ -228,7 +228,9 @@ function Invoke-Post($ctx) {
                 'druga przy zamierzonej zmianie w muzyce (nowy track, edycja nut, brzmienia, aranzu), trzecia przy poprawce technicznej ' +
                 '(to, czego uzytkownik nie moze zrobic sam w MPC, np. kolory lub naprawa pliku). Nizsze liczby zeruj, nie zajmuj istniejacej nazwy, ' +
                 'w razie watpliwosci zapytaj.'
-            Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path . $note`"" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
+            $model = [string]$ctx.Request.QueryString['model']   # tylko znane nazwy; pusto = ustawienie Claude Code
+            $flag = if (@('fable', 'opus', 'sonnet', 'haiku') -ccontains $model) { " --model $model" } else { '' }
+            Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path . $note`"$flag" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
             Send-Text $ctx 'ok'
         }
         default { Send-Text $ctx 'nie ma' 404 }

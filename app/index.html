@@ -81,6 +81,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 .panel p{margin:0;max-width:75ch}
 .panel h2{margin:0;font-size:20px;font-weight:600}
 .muted{color:var(--muted)}
+.modelpick{display:flex;align-items:center;gap:var(--s2)}.modelpick select{height:40px;width:240px}
 .table{overflow-x:auto}
 .panel table{border-collapse:collapse;width:100%}
 .panel td,.panel th{padding:var(--s1) var(--s2);text-align:left;font-weight:400;border-bottom:1px solid var(--line)}
@@ -399,11 +400,14 @@ function skillsPanel(){
   if(!isOpen('skills')) return;
   const box=$('skills'),head=el('h2','Skille');
   if(!skillList){box.replaceChildren(head,el('p',skillError?'Nie udało się odczytać listy skilli – zamknij i otwórz panel.':'Wczytuję…','muted'));return}
-  box.replaceChildren(head,el('p','Każdy przycisk otwiera okno Claude Code z tym skillem i bieżącym projektem. Jeśli zapyta, czy ufasz folderowi, naciśnij Enter; dalej zatwierdzasz w tym oknie. Kolory pojawią się potem na liście tracków.','muted'),
+  const model_=el('select'),label=el('label','Model ','modelpick');
+  model_.append(...[['','Domyślny z Claude Code'],['fable','Fable'],['opus','Opus'],['sonnet','Sonnet'],['haiku','Haiku']].map(([v,t])=>new Option(t,v)));
+  model_.value=store.get('model','');model_.onchange=()=>store.set('model',model_.value);label.append(model_);
+  box.replaceChildren(head,label,el('p','Każdy przycisk otwiera okno Claude Code z tym skillem i bieżącym projektem. Jeśli zapyta, czy ufasz folderowi, naciśnij Enter; dalej zatwierdzasz w tym oknie. Kolory pojawią się potem na liście tracków.','muted'),
     ...skillList.map(k=>{
       const d=el('div',null,'skill'),b=el('button',k.title);
       b.disabled=!shownId;
-      b.onclick=async()=>{b.disabled=true;try{await post('/skill?name='+encodeURIComponent(k.name)+'&id='+shownId);say('Otwieram Claude Code…')}catch(e){say('Nie udało się: '+e.message)}b.disabled=false};
+      b.onclick=async()=>{b.disabled=true;try{await post('/skill?name='+encodeURIComponent(k.name)+'&id='+shownId+'&model='+model_.value);say('Otwieram Claude Code…')}catch(e){say('Nie udało się: '+e.message)}b.disabled=false};
       d.append(b,el('p',k.description,'muted'));return d;
     }),...(skillList.length?[]:[el('p','Nie znalazłem skilli MPC na tym komputerze.','muted')]));
 }
