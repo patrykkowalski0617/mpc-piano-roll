@@ -51,6 +51,13 @@ function Get-AppVersion {
         Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime.ToString('yyyy-MM-dd HH:mm')
 }
 
+# kolory zaproponowane przez skill (kolory.js proponuj) i stan kolorowania w tle
+$proposalFile = Join-Path $env:LOCALAPPDATA 'MPCPianoRoll\kolory.json'
+function Get-Proposal {
+    if (-not (Test-Path -LiteralPath $proposalFile)) { return $null }
+    try { $p = Get-Content -LiteralPath $proposalFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
+    @{ id = Get-Id $p.project; time = $p.time; map = $p.map }
+}
 function Get-State {
     $recent = @(); $folders = @()
     try {
@@ -98,7 +105,7 @@ function Get-State {
            mtime = [long]($f.LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds }
     })
     $cur = if ($script:current) { Get-Id $script:current } else { '' }
-    @{ app = Get-AppVersion; current = $cur; projects = $projects; mpc = [bool](Get-Process -Name 'MPC 3' -ErrorAction SilentlyContinue) }
+    @{ app = Get-AppVersion; colours = Get-Proposal; current = $cur; projects = $projects; mpc = [bool](Get-Process -Name 'MPC 3' -ErrorAction SilentlyContinue) }
 }
 
 function Send-Bytes($ctx, [byte[]]$bytes, [string]$type, [int]$code = 200) {
@@ -152,6 +159,21 @@ function Get-VersionName([string]$path, [string]$bump) {
 }
 
 # kopia projektu jako nowa wersja; oryginal i istniejace pliki nie sa nadpisywane
+# zapis w biezacym pliku na zyczenie uzytkownika; poprzednia zawartosc trafia do %LOCALAPPDATA%\MPCPianoRoll\backup
+function Save-InPlace([string]$path, [IO.Stream]$body, [string]$mtime) {
+    $now = [long]((Get-Item -LiteralPath $path).LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds
+    if ([string]$now -ne $mtime) { return 'zmieniony' }   # MPC zapisal w miedzyczasie: nie nadpisujemy
+    $backup = Join-Path $env:LOCALAPPDATA 'MPCPianoRoll\backup'
+    New-Item -ItemType Directory -Force -Path $backup | Out-Null
+    $stamp = Get-Date -Format 'yyyy-MM-dd HH-mm-ss-fff'
+    Copy-Item -LiteralPath $path -Destination (Join-Path $backup "$([IO.Path]::GetFileNameWithoutExtension($path)) $stamp.xpj")
+    $temp = "$path.tmp"
+    $fs = [IO.File]::Open($temp, 'Create', 'Write')
+    try { $body.CopyTo($fs) } finally { $fs.Dispose() }
+    [IO.File]::Replace($temp, $path, [NullString]::Value)
+    'ok'
+}
+
 function Save-Copy([string]$path, [IO.Stream]$body, [string]$bump) {
     if (@('major', 'minor', 'patch') -notcontains $bump) { $bump = 'minor' }
     $folder = [IO.Path]::GetDirectoryName($path); $base = [IO.Path]::GetFileNameWithoutExtension($path)
@@ -173,6 +195,7 @@ function Invoke-Post($ctx) {
     $path = $script:ids[[string]$ctx.Request.QueryString['id']]
     if (-not $path) { Send-Text $ctx 'nie znam tego projektu' 404; return }
     switch ($ctx.Request.Url.AbsolutePath) {
+        '/save' { Send-Text $ctx (Save-InPlace $path $ctx.Request.InputStream ([string]$ctx.Request.QueryString['mtime'])) }
         '/copy' { Send-Text $ctx (Save-Copy $path $ctx.Request.InputStream ([string]$ctx.Request.QueryString['bump'])) }
         '/skill' {
             $name = [string]$ctx.Request.QueryString['name']
@@ -180,7 +203,7 @@ function Invoke-Post($ctx) {
             $claude = Find-Claude
             if (-not $claude) { Send-Text $ctx 'nie znalazlem Claude Code' 500; return }
             # skille powstaly w Cowork, wiec mowimy im, gdzie teraz dzialaja (bez cudzyslowow w tresci)
-            $note = 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
+            $note = $(if ($name -eq 'mpc-kolory') { 'Uruchomienie z aplikacji MPC Piano Roll: kolory pokaz w niej komenda proponuj. ' }) + 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
                 'Oknem MPC nie sterujesz: gdy trzeba zapisac, wczytac albo wyeksportowac w MPC, popros o to uzytkownika. ' +
                 'Zanim cokolwiek zmienisz, dopytaj po polsku o to, czego brakuje (tracki, sekwencja, styl, zakres). ' +
                 'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData. ' +

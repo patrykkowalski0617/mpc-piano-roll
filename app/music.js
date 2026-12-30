@@ -270,6 +270,15 @@ M.scan=function(text,want){
 const splice=(text,edits)=>{let out=text;for(const e of edits.slice().sort((x,y)=>y.start-x.start)) out=out.slice(0,e.start)+e.next+out.slice(e.end);return out};
 M.colourSpans=text=>M.scan(text,/^data\.tracks\.\d+\.colour$/).map(s=>({...s,track:+s.path.split('.')[2],value:+text.slice(s.start,s.end)}));
 
+// colours: {indeks tracka w data.tracks: '#rrggbb'}; najwyzszy bajt wartosci zostaje
+M.writeColours=function(text,colours){
+  let out=text;
+  for(const s of M.colourSpans(text).sort((a,b)=>b.start-a.start)){
+    const want=colours[s.track];
+    if(want) out=out.slice(0,s.start)+(s.value-(s.value&0xffffff)+parseInt(want.slice(1),16))+out.slice(s.end);
+  }
+  return out;
+};
 // mutes: {indeks tracka w data.tracks: true/false}; jak M w MPC ustawia mute tracka i programu
 M.writeMutes=function(text,mutes){
   const edits=M.scan(text,/^data\.tracks\.\d+(\.program\.mixable)?\.mute$/).filter(s=>s.path.split('.')[2] in mutes)

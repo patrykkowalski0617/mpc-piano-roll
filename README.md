@@ -49,6 +49,11 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość (Alt: bez siatki) |
 | V lub Shift + przeciągnięcie / Shift + klik | zaznaczanie wielu nut |
 | F5 | odświeżenie (po instalacji okno robi to samo; wersja jest w stopce) |
+| kwadrat koloru przy tracku | wybór jednego z 24 kolorów MPC (kropka = zajęty); trafia do pliku z kopią |
+| E / Gumka | usuwanie nut kliknięciem lub przeciągnięciem |
+| Ctrl+C, Ctrl+V / Kopiuj, Wklej | kopia zaznaczonych nut: Ctrl+V w miejscu kursora, przycisk zaraz za oryginałem |
+| Delete / Wyczyść | usunięcie zaznaczonych nut |
+| Zapisz w tym pliku (dwa kliknięcia) | zapis bez nowej wersji; poprzednia zawartość w `%LOCALAPPDATA%\MPCPianoRoll\backup` |
 | Q / Do siatki | wyrównanie zaznaczonych nut do wybranej siatki (1/1–1/64, także triole) |
 | B (Rysuj) + przeciągnięcie | nowa nuta w uzbrojonym tracku |
 | prawy klik w nutę / Delete | usunięcie |

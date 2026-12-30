@@ -4,7 +4,7 @@ Jeden piano roll ze wszystkimi trackami (perkusja do wyłączenia) projektu MPC 
 Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instrukcje.
 
 ## Zasady
-- Oryginalnych projektów MPC (.xpj) nigdy nie zmieniaj. Zapis tylko jako nowa kopia (zgoda użytkownika: kolory, edycje nut).
+- Oryginalnych projektów MPC (.xpj) nigdy nie zmieniaj. Zapis jako nowa kopia (zgoda użytkownika: kolory, edycje nut). Wyjątek na prośbę użytkownika: przycisk „Zapisz w tym pliku” w aplikacji (dwa kliknięcia, kopia zapasowa w `%LOCALAPPDATA%\MPCPianoRoll\backup`). Claude i skille nadal nie nadpisują projektów.
 - Na dysku F: nie usuwaj plików, przenoś do `F:\_DO_USUNIECIA`.
 - Obsługa ma być maksymalnie bezobsługowa (autostart z MPC 3, śledzenie bieżącego projektu i zapisów).
 
@@ -22,6 +22,7 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 ## Stan
 - Po każdej zmianie zawsze otwarte nowe okno (robi to `INSTALUJ.bat`); użytkownik ogląda ostatnie. W stopce i tytule okna `MPC Piano Roll vX.Y.Z` z `app/version.txt`; starsze okna odświeżają się same.
 - Przy każdej zmianie w `app/` podbij `app/version.txt` (SemVer): duża przebudowa X, nowa funkcja Y, poprawka Z.
+- Kolory: 24 barwy zebrane z projektów użytkownika (oficjalnej listy MPC nie znaleziono). `kolory.js proponuj` pokazuje je w aplikacji, do pliku trafiają z zapisem. Zapisane w MPC nie sprawdzone.
 - Siatka 1/1-1/64 + triole: pełnej listy Timing Correct z MPC 3 nie udało się potwierdzić w dokumentacji.
 - Strojenie czytane z pliku (`Music.pluginShift`): Hype Transpose, Odyssey przełącznik + Coarse VCO, Electric nie ma. Zasięg ±2 oktawy przełącznika Odyssey to założenie, niesprawdzone słuchem (`Odyssey solo` = -24).
 - Nazwy nut jak w MPC: MIDI 60 = C3.

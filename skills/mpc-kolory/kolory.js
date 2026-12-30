@@ -1,6 +1,7 @@
 // Pomocnik skilla mpc-kolory: opis trackow i kopia projektu z nowymi kolorami. Oryginalu nie zmienia.
 //   node kolory.js opis <projekt.xpj>
-//   node kolory.js zastosuj <projekt.xpj> <mapa.json {"track": "#rrggbb"}>
+//   node kolory.js proponuj <projekt.xpj> <mapa.json {"track": "#rrggbb"}>   (pokazuje kolory w MPC Piano Roll)
+//   node kolory.js zastosuj <projekt.xpj> <mapa.json>                      (od razu nowa kopia projektu)
 'use strict';
 const fs=require('fs'),path=require('path'),zlib=require('zlib');
 // music.js: obok skryptu (po instalacji) albo w app/ (w repozytorium)
@@ -49,14 +50,27 @@ function nextPatch(){
   return name;
 }
 
-function apply(){
+function readMap(){
   const map=JSON.parse(fs.readFileSync(mapFile,'utf8'));
   const unknown=Object.keys(map).filter(n=>!data.tracks.some(t=>t.name===n));
   if(unknown.length) throw new Error('nie ma takich trackow: '+unknown.join(', '));
+  for(const c of Object.values(map)) if(!/^#[0-9a-f]{6}$/i.test(c)) throw new Error('zly kolor: '+c);
+  return map;
+}
+
+function propose(){
+  const map=readMap();for(const k in map) map[k]=map[k].toLowerCase();
+  const dir=path.join(process.env.LOCALAPPDATA,'MPCPianoRoll');
+  fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,'kolory.json'),JSON.stringify({project:path.resolve(project),time:Date.now(),map}));
+  console.log('Kolory pokazane w MPC Piano Roll ('+Object.keys(map).length+' trackow).');
+}
+
+function apply(){
+  const map=readMap();
   let out=text,changed=0;
   for(const s of Music.colourSpans(text).sort((a,b)=>b.start-a.start)){
     const want=map[data.tracks[s.track].name];if(!want) continue;
-    if(!/^#[0-9a-f]{6}$/i.test(want)) throw new Error('zly kolor: '+want);
     const next=s.value-(s.value&0xffffff)+parseInt(want.slice(1),16);
     if(next!==s.value){out=out.slice(0,s.start)+next+out.slice(s.end);changed++}
   }
@@ -68,5 +82,6 @@ function apply(){
 }
 
 if(cmd==='opis') describe();
+else if(cmd==='proponuj'&&mapFile) propose();
 else if(cmd==='zastosuj'&&mapFile) apply();
-else{console.error('uzycie: node kolory.js opis <xpj> | zastosuj <xpj> <mapa.json>');process.exit(1)}
+else{console.error('uzycie: node kolory.js opis <xpj> | proponuj <xpj> <mapa.json> | zastosuj <xpj> <mapa.json>');process.exit(1)}

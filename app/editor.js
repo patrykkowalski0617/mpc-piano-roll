@@ -6,13 +6,17 @@ let undoStack=[],redoStack=[],selected=null,drag=null,tool='',playPos=0,loop={a:
 const EDGE=8;
 const dirty=()=>undoStack.length>0;
 // tracki, ktorych mute w podgladzie rozni sie od zapisanego w projekcie
+// tracki z innym kolorem niz w pliku
+const recoloured=()=>Object.fromEntries((model?.tracks||[]).filter(t=>t.colour!==t.file).map(t=>[t.idx,t.colour]));
+const changed=()=>dirty()||Object.keys(recoloured()).length>0;
 const mutedTracks=()=>Object.fromEntries((model?.tracks||[]).filter(t=>isMuted(t)!==t.muted).map(t=>[t.idx,isMuted(t)]));
 function resetHistory(){undoStack=[];redoStack=[];selected=null;picked.clear();Player.stop();playPos=0;buttons()}
 function buttons(){
   $('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;
-  $('export').disabled=$('discard').disabled=!dirty();
+  $('export').disabled=$('discard').disabled=$('save').disabled=!changed();
+  if($('save').disabled) disarm();
   $('loop').setAttribute('aria-pressed',loop.on);
-  $('exportmute').disabled=!model||(!dirty()&&!Object.keys(mutedTracks()).length);
+  $('exportmute').disabled=!model||(!changed()&&!Object.keys(mutedTracks()).length);
   const p=$('play'),label=Player.on?'Zatrzymaj':'Graj';
   p.setAttribute('aria-label',label);p.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(Player.on?'M5 5h14v14H5z':'M6 4l14 8-14 8z')+'"/></svg>';
 }
@@ -101,6 +105,50 @@ function remove(n){
 }
 const noteOf=e=>seq().notes.find(n=>n.ev===e);
 
+// ---------- gumka, schowek ----------
+let clipboard=[],mouseAt=null;
+function selectionButtons(){
+  const none=!picked.size&&!selected;
+  $('copy').disabled=$('clear').disabled=$('quantize').disabled=none;
+  $('paste').disabled=!clipboard.length;
+}
+// usuwa nuty pod kursorem (takze miedzy kolejnymi punktami ruchu); cale przeciagniecie to jeden krok cofania
+function erase(x,y){
+  const [x0,y0]=drag.last||[x,y],steps=Math.max(1,Math.ceil(Math.hypot(x-x0,y-y0)/4));
+  drag.last=[x,y];
+  for(let i=1;i<=steps;i++){
+    const q=hit(x0+(x-x0)*i/steps,y0+(y-y0)*i/steps);if(!q) continue;
+    const events=q.n.clip.events,at=events.indexOf(q.n.ev);if(at<0) continue;
+    if(!drag.h.some(h=>h.events===events)) drag.h.push(snapshot(events));
+    events.splice(at,1);picked.delete(q.n.ev);if(selected===q.n.ev) selected=null;
+    rebuild();
+  }
+}
+function copy(){
+  const notes=chosen();if(!notes.length){say('Najpierw zaznacz nuty');return}
+  clipboard=notes.map(n=>({track:n.t,at:startOf(n),e:structuredClone(n.ev)}));
+  selectionButtons();say('Skopiowano nuty: '+notes.length);
+}
+// bez podanego miejsca: tuz za oryginalem, o pelne cwiercnuty albo takty, zeby rytm sie zgadzal
+function paste(where){
+  if(!clipboard.length) return;
+  const first=Math.min(...clipboard.map(c=>c.at)),end=Math.max(...clipboard.map(c=>c.at+c.e.note.length));
+  const unit=end-first>960?BAR:960,base=Math.floor(first/unit)*unit,q=gridQ();
+  const offset=where==null?Math.ceil((end-base)/unit)*unit:(q>1?Math.floor(where/q)*q:Math.round(where))-first;
+  const h=[],made=[];let skipped=0;
+  for(const c of clipboard){
+    const clip=clipFor(c.track),at=c.at+offset;
+    if(!clip||at<0||at>=seq().len){skipped++;continue}
+    if(!h.some(x=>x.events===clip.events)) h.push(snapshot(clip.events));
+    const e=structuredClone(c.e);delete e._src;e.time=clipTime(clip,at);
+    clip.events.push(e);made.push({c,e,at});
+  }
+  if(!made.length){say('Nie ma gdzie wkleić (koniec sekwencji albo brak klipu)');return}
+  selected=null;picked=new Set(made.map(m=>m.e));commit(h);
+  clipboard=made.map(m=>({track:m.c.track,at:m.at,e:structuredClone(m.e)}));   // kolejne wklejenie idzie dalej
+  say('Wklejono nuty: '+made.length+(skipped?' (pominięte: '+skipped+')':''));
+}
+
 // ---------- mysz ----------
 sc.addEventListener('pointerdown',ev=>{
   const {x,y}=point(ev);
@@ -111,6 +159,7 @@ sc.addEventListener('pointerdown',ev=>{
   if(y<CHORDS-16&&x>KEYW&&ev.button===0) Object.assign(drag,{mode:'loop',at:tickAt(x)});
   else if(y<RULER) drag.mode='zx';
   else if(x<KEYW) drag.mode='zy';
+  else if(tool==='erase'&&ev.button===0){Object.assign(drag,{mode:'erase',h:[]});erase(x,y)}
   else if((tool==='mute'||tool==='unmute')&&ev.button===0){
     if(!armed){say('Najpierw kliknij nazwę tracka');drag=null;return}
     Object.assign(drag,{mode:'rect',x0:x,y0:y,rect:{x,y,w:0,h:0}});
@@ -154,6 +203,7 @@ sc.addEventListener('pointermove',ev=>{
   else if(drag.mode==='zy') zoom(1,Math.exp((ev.clientX-drag.lx)*.01),drag.ox,drag.oy);
   else if(drag.mode==='rect'||drag.mode==='select'){drag.rect={x:Math.min(x,drag.x0),y:Math.min(y,drag.y0),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)};draw()}
   else if(drag.mode==='bend') bendMove(x,y);
+  else if(drag.mode==='erase') erase(x,y);
   else if(drag.mode==='loop'){if(drag.moved) setLoop(drag.at,tickAt(x))}
   else if(drag.moved&&drag.mode==='new'){
     drag.e.note.length=Math.max(minLength(),gridQ()>1?snap(tickAt(x)-drag.at):Math.round(tickAt(x)-drag.at));model=buildModel(model.data);refresh();
@@ -173,6 +223,7 @@ function release(){
   const d=drag;drag=null;sc.style.cursor='';
   if(d.mode==='rect') muteRect(d.rect,tool==='mute');
   else if(d.mode==='bend') commit(d.h);
+  else if(d.mode==='erase'){if(d.h.length) commit(d.h)}
   else if(d.mode==='select'){
     const r=d.rect,inside=rects.filter(q=>q.x<=r.x+r.w&&q.x+q.w>=r.x&&q.y<=r.y+r.h&&q.y+q.h>=r.y);
     const own=inside.filter(q=>q.n.t===armed);                    // uzbrojony track ma pierwszenstwo
@@ -350,6 +401,11 @@ function setTool(name){
 }
 $('play').onclick=togglePlay;
 $('quantize').onclick=quantize;
+$('copy').onclick=copy;$('paste').onclick=()=>paste();
+$('clear').onclick=()=>{const notes=chosen();if(!notes.length) return;picked=new Set(notes.map(n=>n.ev));remove(notes[0]);say('Usunięto nuty: '+notes.length)};
+// miejsce wklejania Ctrl+V: tam, gdzie stoi kursor nad siatka
+sc.addEventListener('pointermove',ev=>{const {x,y}=point(ev);mouseAt=x>KEYW&&y>RULER?tickAt(x):null});
+sc.addEventListener('pointerleave',()=>mouseAt=null);
 // zmiana siatki ma byc widoczna: przy zbyt duzym oddaleniu przyblizamy
 $('snap').onchange=()=>{
   if(!model) return;
@@ -363,7 +419,7 @@ $('restart').onclick=fromStart;
 for(const b of document.querySelectorAll('[data-tool]')) b.onclick=()=>setTool(b.dataset.tool);
 $('undo').onclick=()=>restore(undoStack,redoStack);
 $('redo').onclick=()=>restore(redoStack,undoStack);
-$('discard').onclick=()=>{resetHistory();loadedKey='';tick()};
+$('discard').onclick=()=>{colours={};store.set('colour:'+lastName,colours);resetHistory();loadedKey='';tick()};
 // bez mutow: kazda nuta dostaje mute taki, jak w pliku (nowe nuty sa niewyciszone)
 function withoutMutes(data){
   const copy=structuredClone(data),orig=JSON.parse(shownText.slice(shownText.indexOf('{'))).data;
@@ -373,16 +429,37 @@ function withoutMutes(data){
   })));
   return copy;
 }
+// zapis w tym samym pliku: dwa klikniecia, zeby nie nadpisac przez przypadek
+let armTimer=0;
+function disarm(){clearTimeout(armTimer);const b=$('save');b.classList.remove('armed');b.textContent='Zapisz w tym pliku'}
+async function saveHere(){
+  const b=$('save');
+  if(!b.classList.contains('armed')){
+    b.classList.add('armed');b.textContent='Na pewno nadpisać?';armTimer=setTimeout(disarm,4000);
+    say('Kliknij ponownie. Potem wczytaj projekt w MPC od nowa');return;
+  }
+  disarm();b.disabled=true;say('Zapisuję…');
+  try{
+    const text=Music.writeColours(Music.writeNotes(shownText,withoutMutes(model.data)),recoloured());
+    const [id,mtime]=loadedKey.split('|');
+    if(await post('/save?id='+id+'&mtime='+mtime,Music.gzipMPC(text))!=='ok') throw new Error('MPC zapisał plik w międzyczasie – odrzuć zmiany i spróbuj jeszcze raz');
+    colours={};store.set('colour:'+lastName,colours);resetHistory();loadedKey='';
+    say('Zapisano w tym pliku – wczytaj projekt w MPC od nowa');
+  }catch(e){say('Zapis nieudany: '+e.message);buttons()}
+}
 async function exportCopy(mutes){
   $('export').disabled=$('exportmute').disabled=true;say('Zapisuję kopię…');
   try{
     let text=Music.writeNotes(shownText,mutes?model.data:withoutMutes(model.data));
     if(mutes) text=Music.writeMutes(text,mutedTracks());
-    const name=await saveCopy(text,$('bump').value||'minor');undoStack=[];redoStack=[];say('Zapisano „'+name+'” – otwórz w MPC');
+    text=Music.writeColours(text,recoloured());
+    // sam dobiera numer: edycja nut albo zapisane mute to zmiana w muzyce, same kolory to poprawka
+    const music=dirty()||(mutes&&Object.keys(mutedTracks()).length>0),chosenBump=$('bump').value;
+    const name=await saveCopy(text,!chosenBump||chosenBump==='auto'?(music?'minor':'patch'):chosenBump);undoStack=[];redoStack=[];say('Zapisano „'+name+'” – otwórz w MPC');
   }catch(e){say('Kopia nieudana: '+e.message)}
   buttons();
 }
-$('export').onclick=()=>exportCopy(false);$('exportmute').onclick=()=>exportCopy(true);
+$('save').onclick=saveHere;$('export').onclick=()=>exportCopy(false);$('exportmute').onclick=()=>exportCopy(true);
 addEventListener('keydown',ev=>{
   if(!model||ev.target.matches('input,select')) return;
   const k=ev.key.toLowerCase();
@@ -390,6 +467,9 @@ addEventListener('keydown',ev=>{
   else if((ev.ctrlKey||ev.metaKey)&&k==='z'){ev.preventDefault();ev.shiftKey?$('redo').click():$('undo').click()}
   else if((ev.ctrlKey||ev.metaKey)&&k==='y'){ev.preventDefault();$('redo').click()}
   else if(k==='l'&&!ev.ctrlKey&&!ev.metaKey) toggleLoop();
+  else if((ev.ctrlKey||ev.metaKey)&&k==='c'){if(picked.size||selected){ev.preventDefault();copy()}}
+  else if((ev.ctrlKey||ev.metaKey)&&k==='v'){if(clipboard.length){ev.preventDefault();paste(mouseAt)}}
+  else if(k==='e'&&!ev.ctrlKey&&!ev.metaKey) setTool('erase');
   else if(!ev.ctrlKey&&!ev.metaKey&&'bnup'.includes(k)&&k.length===1) setTool({b:'draw',n:'mute',u:'unmute',p:'bend'}[k]);
   else if(k==='v'&&!ev.ctrlKey&&!ev.metaKey) setTool('select');
   else if(k==='q'&&!ev.ctrlKey&&!ev.metaKey) quantize();

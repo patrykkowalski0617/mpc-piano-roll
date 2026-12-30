@@ -1,18 +1,18 @@
 {
   "role": {
-    "stopa": ["#ff0000", "#ff3333", "#e60000", "#cc0000"],
-    "bas": ["#990000", "#b31a1a", "#800000", "#a6002b"],
-    "werbel": ["#ff0055", "#e6004c", "#ff3377", "#cc0044"],
-    "hihat": ["#ff66a3", "#ff4d94", "#ff80b3", "#ff99c2"],
-    "perkusja": ["#cc0066", "#ff0099", "#99004d", "#e60073"],
-    "akordy": ["#ff8000", "#cc6600", "#ff9933", "#e67300"],
-    "melodia": ["#ffaa00", "#e69900", "#ffbb33", "#cc8800"],
-    "lead": ["#ffd500", "#ffe033", "#e6c000", "#ccaa00"],
-    "arpeggio": ["#ffff00", "#e6e600", "#ffff66", "#cccc00"],
-    "wokal": ["#ffb380", "#ff9966", "#ffc299", "#e68a5c"],
-    "efekty": ["#00aaff", "#0077cc", "#33bbff", "#005c99"],
-    "szumy": ["#00cccc", "#009999", "#33dddd", "#007777"],
-    "audio": ["#8844ff", "#6622cc", "#aa77ff", "#5500aa"]
+    "stopa": ["#ff0000"],
+    "bas": ["#ff4400"],
+    "werbel": ["#ff0077"],
+    "hihat": ["#ff00bb"],
+    "perkusja": ["#ff00ff", "#b200ff"],
+    "akordy": ["#ff6d17", "#ff8800"],
+    "melodia": ["#ffd500"],
+    "lead": ["#ecec24"],
+    "arpeggio": ["#e6ff00", "#a2ff00"],
+    "wokal": ["#55ff00", "#11ff00"],
+    "efekty": ["#00aaff", "#0066ff", "#0022ff"],
+    "szumy": ["#00f7ff", "#00ffc4", "#00ff80"],
+    "audio": ["#6f00ff", "#5200ff", "#a2a9ad"]
   },
   "zapamietane": {}
 }

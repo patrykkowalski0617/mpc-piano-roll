@@ -30,6 +30,7 @@ button[aria-pressed=true]:not(.eye){border-color:var(--accent);color:var(--accen
 header :is(select,button){height:40px}
 header :is(#undo,#redo,#fit,#tracksbtn){width:40px}
 #bump{width:200px}
+#save{width:184px}#save.armed{border-color:var(--mute);color:var(--mute)}
 #exportmute:not(:disabled){background:var(--accent);border-color:var(--accent);color:#111}
 #keyname{width:160px;overflow:hidden;text-overflow:ellipsis;color:var(--accent)}
 #status,#armed{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
@@ -49,6 +50,15 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .row .num{width:20px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0}
 .row svg{width:16px;height:16px;flex-shrink:0;color:var(--muted)}
 .row canvas{position:static;flex-shrink:0;border-radius:2px}
+.row .gap{width:20px;flex-shrink:0}
+.row .swatch{position:absolute;left:46px;top:3px;width:24px;height:24px;padding:0;justify-content:center}
+#picker{position:fixed;z-index:5;display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);max-width:248px}
+#picker[hidden]{display:none}
+.colours{display:grid;grid-template-columns:repeat(6,32px);gap:var(--s1)}
+.colours button{width:32px;height:32px;padding:0;border:2px solid transparent;display:flex;align-items:center;justify-content:center}
+.colours button:hover{border-color:var(--muted)}
+.colours button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #000 inset}
+.colours button.used::after{content:'';width:8px;height:8px;border-radius:50%;background:#111;box-shadow:0 0 0 2px #fff}
 .row .label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .row small{color:#9ab;font-size:13px;width:32px;text-align:right;flex-shrink:0}
 .row .ms{width:24px;height:24px;align-self:center;justify-content:center;padding:0;border:1px solid var(--line);margin-right:var(--s1);font-weight:600;color:var(--muted);flex-shrink:0}
@@ -89,6 +99,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
  #play,#restart,#loop{width:48px}
  .gridsel{margin-left:0}#snap{width:96px}
  #fit{display:none}
+ .group.tools{flex-wrap:nowrap;overflow-x:auto}.group.tools>*{flex-shrink:0}
  #proj{width:184px}#seq{width:96px}
  #armed{display:none}
 }
@@ -113,11 +124,15 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
  <div class="group tools" role="toolbar" aria-label="Narzędzia">
   <button data-tool="select" aria-pressed="false" title="Zaznaczanie (V): obrysuj nuty prostokątem; Shift dodaje. Działa też Shift+przeciągnięcie bez tego narzędzia.">⬚ Zaznacz</button>
   <button id="draw" data-tool="draw" aria-pressed="false" title="Rysowanie nut (B): przeciągnij po pustym miejscu">✎ Rysuj</button>
+  <button data-tool="erase" aria-pressed="false" title="Gumka (E): kliknij albo przeciągnij po nutach, żeby je usunąć">✕ Gumka</button>
   <button data-tool="mute" aria-pressed="false" title="Wyciszanie nut (N): zaznacz prostokątem nuty uzbrojonego tracka">Mute</button>
   <button data-tool="unmute" aria-pressed="false" title="Przywracanie nut (U): zaznacz prostokątem nuty uzbrojonego tracka">Unmute</button>
   <button data-tool="bend" aria-pressed="false" title="Pitch bend (P): przeciągnij po nucie uzbrojonego tracka w górę lub w dół; prawy przycisk zeruje">Bend</button>
   <label class="gridsel">Siatka <select id="snap" title="Siatka jak Timing Correct w MPC; T = triole"><option value="3840">1/1</option><option value="2560">1/1T</option><option value="1920">1/2</option><option value="1280">1/2T</option><option value="960">1/4</option><option value="640">1/4T</option><option value="480">1/8</option><option value="320">1/8T</option><option value="240" selected>1/16</option><option value="160">1/16T</option><option value="120">1/32</option><option value="80">1/32T</option><option value="60">1/64</option><option value="40">1/64T</option><option value="1">bez siatki</option></select></label>
   <button id="quantize" title="Przesuwa początki zaznaczonych nut na siatkę (Q)">Do siatki</button>
+  <button id="copy" title="Kopiuje zaznaczone nuty (Ctrl+C)" disabled>Kopiuj</button>
+  <button id="paste" title="Wkleja skopiowane nuty zaraz za oryginałem; Ctrl+V wkleja w miejscu kursora" disabled>Wklej</button>
+  <button id="clear" title="Usuwa zaznaczone nuty (Delete)" disabled>Wyczyść</button>
   <button id="undo" title="Cofnij (Ctrl+Z)" aria-label="Cofnij">↶</button>
   <button id="redo" title="Ponów (Ctrl+Y)" aria-label="Ponów">↷</button>
   <button id="fit" title="Cała sekwencja w oknie (dwuklik w siatkę)" aria-label="Dopasuj">⤢</button>
@@ -145,15 +160,17 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
  </aside>
  <div id="wrap"><div id="scroll"><div id="space"></div></div><canvas id="cv"></canvas><div id="harm" class="panel"></div><div id="trans" class="panel"></div><div id="skills" class="panel"></div></div>
 </main>
+<div id="picker" role="dialog" aria-label="Kolor tracka" hidden></div>
 <footer>
  <span id="status">Łączenie…</span>
  <span id="armed"></span>
  <span id="ver" title="Zbudowana __APP_VERSION__">MPC Piano Roll v__VERSION__</span>
  <div class="group end">
   <button id="discard" title="Porzuca niezapisane zmiany i wczytuje plik od nowa">Odrzuć zmiany</button>
-  <select id="bump" aria-label="Numer wersji kopii" title="Numer wersji kopii: zmiana (środkowa liczba) = zamierzona zmiana w muzyce; poprawka (ostatnia) = techniczna, czego nie da się zrobić w MPC; przebudowa (pierwsza) = duża przeróbka"></select>
-  <button id="export" title="Kopia projektu ze zmianami nut i bendu. Wyciszenia nut i tracków zostają takie, jak w projekcie MPC.">Kopia: tylko nuty</button>
-  <button id="exportmute" title="Kopia projektu ze zmianami nut i bendu oraz z wyciszeniami nut i tracków ustawionymi tutaj (solo nie jest zapisywane).">Kopia: nuty i mute</button>
+  <select id="bump" aria-label="Numer wersji kopii" title="Zostaw „auto”: edycja nut albo mute podbija środkową liczbę, same kolory ostatnią. Dużą przebudowę (pierwsza liczba) wskazujesz ręcznie."></select>
+  <button id="save" title="Zapisuje nuty, bend i kolory w otwartym pliku, bez tworzenia nowej wersji. Poprzednia zawartość trafia do kopii zapasowej. Potem wczytaj projekt w MPC od nowa." disabled>Zapisz w tym pliku</button>
+  <button id="export" title="Kopia projektu ze zmianami nut i bendu. Wyciszenia nut i tracków zostają takie, jak w projekcie MPC.">Kopia: nuty i kolory</button>
+  <button id="exportmute" title="Kopia projektu ze zmianami nut i bendu oraz z wyciszeniami nut i tracków ustawionymi tutaj (solo nie jest zapisywane).">Kopia: z mute</button>
  </div>
 </footer>
 <div id="tip"></div>
@@ -178,6 +195,10 @@ function keygroupShift(p,n){
           untracked:layers.length>0&&layers.every(l=>!l.oscillatorMode&&l.keyTrackEnable===false)};
 }
 let armed='',shownText='',shownId='',model=null,loadedKey='',chosenProj='',chosenSeq='',pxq=0,rowH=12,lo=36,hi=84,hidden=new Set(),hover=null,hoverTrack=null,rects=[],busy=false,lastName='';
+// kolory nadane tutaj, jeszcze nie zapisane w zadnej kopii: {nazwa tracka: '#rrggbb'}
+let colours={};
+// 24 kolory trackow z MPC (zebrane ze 190 projektow), w kolejnosci barw; ostatni szary
+const MPC_COLOURS=['#ff0000','#ff4400','#ff6d17','#ff8800','#ffd500','#ecec24','#e6ff00','#a2ff00','#55ff00','#11ff00','#00ff33','#00ff80','#00ffc4','#00f7ff','#00aaff','#0066ff','#0022ff','#5200ff','#6f00ff','#b200ff','#ff00ff','#ff00bb','#ff0077','#a2a9ad'];
 
 function parseProject(text){
   const d=JSON.parse(text.slice(text.indexOf('{'))).data;
@@ -201,7 +222,8 @@ function buildModel(d){
     const state=p.plugin?.plugin?.state||p.plugin?.state||'';
     const key=[t.name,p.type===1?'keygroup':plug,preset].join('|');
     const auto=p.type===3&&!rhythm?Music.pluginShift(plug,state):{st:0,why:''},fx=rhythm?[]:Music.pitchEffects(p);
-    tracks.push({idx:d.tracks.indexOf(t),sound,level:((target||t).volume??1)*fader(p.mixable?.volume),name:t.name,colour:'#'+(t.colour&0xffffff).toString(16).padStart(6,'0'),
+    const file='#'+(t.colour&0xffffff).toString(16).padStart(6,'0');
+    tracks.push({idx:d.tracks.indexOf(t),sound,level:((target||t).volume??1)*fader(p.mixable?.volume),name:t.name,file,colour:colours[t.name]||file,
       muted:!!(t.mute||own.mixable?.mute),kind:p.type===3?plug||'plugin':type,preset,prog:p,num,type,rhythm,
       base:rhythm?0:(t.transposition||0)+(own.transpose||0)+(target?p.transpose||0:0)+(p.type===1?(p.keygroup?.transpose||0):0),
       fixKey:key+'|'+(auto?auto.st:''),auto,fx});
@@ -363,7 +385,7 @@ async function skillsPanel(){
     try{const r=await fetch('/skills',{cache:'no-store'});if(!r.ok)throw 0;skillList=[].concat(await r.json())}
     catch{box.replaceChildren(head,el('p','Nie udało się odczytać listy skilli.','muted'));return}
   }
-  box.replaceChildren(head,el('p','Każdy przycisk otwiera okno Claude Code z tym skillem i bieżącym projektem. Zmiany zatwierdzasz w tym oknie.','muted'),
+  box.replaceChildren(head,el('p','Każdy przycisk otwiera okno Claude Code z tym skillem i bieżącym projektem. Jeśli zapyta, czy ufasz folderowi, naciśnij Enter; dalej zatwierdzasz w tym oknie. Kolory pojawią się potem na liście tracków.','muted'),
     ...skillList.map(k=>{
       const d=el('div',null,'skill'),b=el('button',k.title);
       b.disabled=!shownId;
@@ -388,8 +410,8 @@ async function versions(){
   if(!shownId) return;
   try{
     const v=await (await fetch('/versions?id='+shownId,{cache:'no-store'})).json();
-    const sel=$('bump'),keep=sel.value||'minor';
-    sel.replaceChildren(...BUMPS.map(([k,label])=>new Option((v[k].match(/v-?(\d+(-\d+){0,2})/i)?.[0]||v[k])+' – '+label,k)));
+    const sel=$('bump'),keep=sel.value||'auto';
+    sel.replaceChildren(new Option('Wersja: auto','auto'),...BUMPS.map(([k,label])=>new Option((v[k].match(/v-?(\d+(-\d+){0,2})/i)?.[0]||v[k])+' – '+label,k)));
     sel.value=keep;
   }catch{}
 }
@@ -467,15 +489,17 @@ function legend(){
   list.replaceChildren(...model.tracks.filter(t=>show[t.rhythm?'r':'m']).map(t=>{
     const c=el('li',null,'row'+(hidden.has(t.name)?' off':'')+(heard(t)?'':' silent')+(t.name===armed?' armed':'')+(count[t.name]?'':' empty'));
     const name=el('button',null,'name'),icon=el('span');icon.innerHTML=ICONS[t.type];
-    const i=el('canvas');i.width=8;i.height=20;paint(i.getContext('2d'),0,0,8,20,t.colour,variantOf(t));
+    const i=el('canvas');i.width=i.height=20;paint(i.getContext('2d'),0,0,20,20,t.colour,variantOf(t));
+    const sw=el('button',null,'swatch');sw.append(i);sw.title='Kolor: '+t.name;sw.setAttribute('aria-label',sw.title);sw.setAttribute('aria-haspopup','dialog');
+    sw.onclick=()=>openPicker(t,sw);
     const shift=(s.notes.find(n=>n.t===t.name)?.base??t.base)+fixOf(t);
-    name.append(el('span',t.num,'num'),icon.firstChild,i,el('span',t.name,'label'),
+    name.append(el('span',t.num,'num'),icon.firstChild,el('span',null,'gap'),el('span',t.name,'label'),
       el('small',(shift?(shift>0?'+':'')+shift:'')+(count[t.name]&&unsure(t)?'?':'')));
     name.title=t.name+'\n'+TYPE_NAMES[t.type]+(t.type==='plugin'?' · '+t.kind:'')+' · '+(count[t.name]||0)+' nut\nklik: tylko ten track i rysowanie w nim (drugi klik: wszystkie)';
     const eye=el('button',null,'eye');eye.innerHTML=ICONS.eye;eye.title='Pokaż / ukryj';eye.setAttribute('aria-label','Pokaż lub ukryj '+t.name);
     eye.setAttribute('aria-pressed',!hidden.has(t.name));
     const ms=(cls,on,label,click)=>{const b=el('button',cls.toUpperCase(),'ms '+cls);b.title=label+': '+t.name;b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',on);b.onclick=()=>{click();mixChanged()};return b};
-    c.append(name,
+    c.append(name,sw,
       ms('m',isMuted(t),'Mute',()=>{const v=!isMuted(t);v===t.muted?delete mutes[t.name]:mutes[t.name]=v}),
       ms('s',solos.has(t.name),'Solo',()=>solos.has(t.name)?solos.delete(t.name):solos.add(t.name)),eye);
     const meter=el('span',null,'meter'),fill=el('i');fill.style.background=t.colour;meter.append(fill);c.append(meter);meters.set(t.name,fill);
@@ -492,6 +516,47 @@ function legend(){
   $('clearsolo').disabled=!solos.size;$('clearmute').disabled=!model.tracks.some(isMuted);
   $('armed').textContent=armed?'Rysujesz w: '+armed:'Kliknij track, by w nim rysować';
   $('armed').title=$('armed').textContent;
+}
+function setColour(name,value){
+  const t=trackOf(name);
+  value===t.file?delete colours[name]:colours[name]=value;
+  store.set('colour:'+lastName,colours);
+  rebuild();
+}
+function closePicker(focus){
+  const p=$('picker');if(p.hidden) return;
+  p.hidden=true;
+  if(focus) [...document.querySelectorAll('.swatch')].find(b=>b.title==='Kolor: '+p.dataset.track)?.focus();
+}
+function openPicker(t,from){
+  const p=$('picker');p.dataset.track=t.name;
+  const pick=value=>{p.hidden=false;closePicker(true);setColour(t.name,value)};
+  const grid=el('div',null,'colours');
+  grid.append(...MPC_COLOURS.map(c=>{
+    const users=model.tracks.filter(x=>x.colour===c&&x.name!==t.name).map(x=>x.name),b=el('button',null,users.length?'used':'');
+    b.style.background=c;b.title=c+(users.length?' – używa: '+users.join(', '):' – wolny');
+    b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',t.colour===c);b.onclick=()=>pick(c);return b;
+  }));
+  const back=el('button','Jak w projekcie');back.disabled=t.colour===t.file;back.onclick=()=>pick(t.file);
+  p.replaceChildren(el('strong',t.name),grid,el('span','Kropka: kolor zajęty przez inny track','muted'),back);
+  p.hidden=false;
+  const r=from.getBoundingClientRect();
+  p.style.left=Math.max(16,Math.min(r.left,innerWidth-p.offsetWidth-16))+'px';
+  p.style.top=Math.max(16,Math.min(r.bottom+4,innerHeight-p.offsetHeight-16))+'px';
+  grid.querySelector('[aria-pressed=true]')?.focus();
+}
+addEventListener('pointerdown',ev=>{if(!ev.target.closest('#picker,.swatch')) closePicker()});
+addEventListener('keydown',ev=>{if(ev.key==='Escape') closePicker(true)});
+// wynik skilla mpc-kolory: kolory od razu widac, do pliku trafiaja dopiero z kopia
+function colourResult(st){
+  const c=st.colours;
+  if(c&&c.id===shownId&&c.time>store.get('applied:'+lastName,0)){
+    store.set('applied:'+lastName,c.time);
+    let n=0;
+    for(const t of model.tracks){const v=c.map[t.name];if(!v) continue;v===t.file?delete colours[t.name]:(colours[t.name]=v,n++)}
+    store.set('colour:'+lastName,colours);
+    rebuild();say(n?'Claude nadał kolory ('+n+' zmian) – zapisz kopię, żeby trafiły do MPC':'Claude zostawił kolory bez zmian');
+  }
 }
 function mixChanged(){
   store.set('mix:'+lastName,{m:mutes,s:[...solos]});
@@ -584,6 +649,7 @@ function gridStep(){
   return q;
 }
 function draw(){
+  window.selectionButtons?.();
   if(!model) return;
   const s=seq(),sc=$('scroll'),cv=$('cv'),W=sc.clientWidth,H=sc.clientHeight,r=devicePixelRatio||1;
   cv.width=W*r;cv.height=H*r;cv.style.width=W+'px';cv.style.height=H+'px';
@@ -719,6 +785,7 @@ async function tick(){
       const res=await fetch('/project?id='+p.id,{cache:'no-store'});
       if(!res.ok) throw new Error('odczyt pliku');
       const text=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+      if(p.name!==lastName) colours=store.get('colour:'+p.name,{});
       const next=parseProject(text);           // blad (plik w trakcie zapisu) = ponowna proba za chwile
       const fresh=p.name!==lastName,prevCur=model?.current;
       model=next;loadedKey=key;lastName=p.name;hover=null;shownText=text;shownId=p.id;
@@ -727,9 +794,10 @@ async function tick(){
       if(prevCur!==next.current) chosenSeq='';
       options($('seq'),next.seqs.map(s=>[String(s.key),s.name]),String(seq().key));
       loadLoop();
-      refresh(fresh);skillsPanel();$('bump').value='minor';versions();
+      refresh(fresh);skillsPanel();$('bump').value='auto';versions();
       document.title=p.name+' – MPC Piano Roll v__VERSION__';
     }
+    colourResult(st);
     const when=new Date(p.mtime).toLocaleString('pl-PL',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
     if(Date.now()>noteUntil) $('status').textContent='Zapis: '+when+(st.mpc?'':' · MPC 3 zamknięte');
   }catch(err){$('status').textContent='Brak połączenia lub błąd odczytu ('+err.message+') – ponawiam'}
