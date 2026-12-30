@@ -37,19 +37,33 @@ const Player={
     src.connect(g);g.connect(this.out);src.start(when);src.stop(when+dur+.6);
     this.voices.add(src);src.onended=()=>this.voices.delete(src);
   },
+  // perkusja: proste syntetyczne brzmienia (bez sampli z projektu)
+  drum(kind,when,vel){
+    const c=this.ctx,g=c.createGain(),len={kick:.25,snare:.18,tom:.3,cymbal:.8,hat:.05}[kind];
+    g.gain.setValueAtTime(vel*.9,when);g.gain.exponentialRampToValueAtTime(.001,when+len);g.connect(this.out);
+    const play=src=>{src.start(when);src.stop(when+len);this.voices.add(src);src.onended=()=>this.voices.delete(src)};
+    if(kind==='kick'||kind==='tom'){
+      const o=c.createOscillator(),f=kind==='kick'?150:220;o.frequency.setValueAtTime(f,when);o.frequency.exponentialRampToValueAtTime(f/3,when+len);o.connect(g);play(o);return;
+    }
+    if(!this.noise){this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=this.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+    const src=c.createBufferSource(),hp=c.createBiquadFilter();src.buffer=this.noise;hp.type='highpass';hp.frequency.value=kind==='snare'?1200:7000;
+    src.connect(hp);hp.connect(g);play(src);
+  },
+  previewDrum(kind){this.init();this.drum(kind,this.ctx.currentTime,.7)},
   async preview(n){this.init();await this.load(this.root(n));this.note(n,this.ctx.currentTime,.3,.7)},
   // notes(): nuty do zagrania, czytane na biezaco, wiec edycje slychac od razu
   async start(notes,len,bpm,pos,onFrame){
     this.stop();this.init();this.on=true;
     const perSec=()=>bpm*16;                      // 960 pulsow na cwiercnute
-    await Promise.all([...new Set(notes().map(n=>this.root(n.n)))].map(r=>this.load(r)));
+    await Promise.all([...new Set(notes().filter(n=>!n.drum).map(n=>this.root(n.n)))].map(r=>this.load(r)));
     if(!this.on) return;
     let from=pos>=len?0:pos,t0=this.ctx.currentTime+.05,done=from;
     const schedule=()=>{
       let until=from+(this.ctx.currentTime+.2-t0)*perSec();
       for(;;){
         for(const n of notes()) if(n.s>=done&&n.s<Math.min(until,len))
-          this.note(n.n,t0+(n.s-from)/perSec(),(n.e-n.s)/perSec(),.25+.75*n.v);
+          n.drum?this.drum(n.drum,t0+(n.s-from)/perSec(),.25+.75*n.v)
+                :this.note(n.n,t0+(n.s-from)/perSec(),(n.e-n.s)/perSec(),.25+.75*n.v);
         if(until<len) break;
         t0+=(len-from)/perSec();until-=len-from;from=0;done=0;      // petla
       }

@@ -126,11 +126,12 @@ function Find-Claude {
 function Send-Text($ctx, [string]$text, [int]$code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) 'text/plain; charset=utf-8' $code }
 
 # kopia projektu pod nowa nazwa; oryginal i istniejace pliki nie sa nadpisywane
-function Save-Copy([string]$path, [IO.Stream]$body) {
+function Save-Copy([string]$path, [IO.Stream]$body, [string]$kind) {
+    if (@('kolory', 'edycja') -notcontains $kind) { $kind = 'kopia' }
     $folder = [IO.Path]::GetDirectoryName($path); $base = [IO.Path]::GetFileNameWithoutExtension($path)
     $n = 1
     do {
-        $name = if ($n -eq 1) { "$base kolory" } else { "$base kolory $n" }
+        $name = if ($n -eq 1) { "$base $kind" } else { "$base $kind $n" }
         $target = Join-Path $folder "$name.xpj"; $data = Join-Path $folder "${name}_[ProjectData]"; $n++
     } while ((Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $data))
     $source = Join-Path $folder "${base}_[ProjectData]"
@@ -149,13 +150,18 @@ function Invoke-Post($ctx) {
     $path = $script:ids[[string]$ctx.Request.QueryString['id']]
     if (-not $path) { Send-Text $ctx 'nie znam tego projektu' 404; return }
     switch ($ctx.Request.Url.AbsolutePath) {
-        '/copy' { Send-Text $ctx (Save-Copy $path $ctx.Request.InputStream) }
+        '/copy' { Send-Text $ctx (Save-Copy $path $ctx.Request.InputStream ([string]$ctx.Request.QueryString['kind'])) }
         '/skill' {
             $name = [string]$ctx.Request.QueryString['name']
             if (-not (Get-Skills | Where-Object { $_.name -eq $name })) { Send-Text $ctx 'nie ma takiego skilla' 404; return }
             $claude = Find-Claude
             if (-not $claude) { Send-Text $ctx 'nie znalazlem Claude Code' 500; return }
-            Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path`"" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
+            # skille powstaly w Cowork, wiec mowimy im, gdzie teraz dzialaja (bez cudzyslowow w tresci)
+            $note = 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
+                'Oknem MPC nie sterujesz: gdy trzeba zapisac, wczytac albo wyeksportowac w MPC, popros o to uzytkownika. ' +
+                'Zanim cokolwiek zmienisz, dopytaj po polsku o to, czego brakuje (tracki, sekwencja, styl, zakres). ' +
+                'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData.'
+            Start-Process -FilePath $claude -ArgumentList "`"/$name Projekt: $path . $note`"" -WorkingDirectory ([IO.Path]::GetDirectoryName($path))
             Send-Text $ctx 'ok'
         }
         default { Send-Text $ctx 'nie ma' 404 }
@@ -176,7 +182,7 @@ while ($true) {
             if ($ctx.Request.HttpMethod -eq 'POST') { Invoke-Post $ctx }
             else { switch ($ctx.Request.Url.AbsolutePath) {
                 '/' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'index.html'))) 'text/html; charset=utf-8' }
-                '/music.js' { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir 'music.js'))) 'text/javascript; charset=utf-8' }
+                { $_ -in '/music.js', '/player.js', '/editor.js' } { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir $_.TrimStart('/')))) 'text/javascript; charset=utf-8' }
                 '/skills' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(Get-Skills) -Compress))) 'application/json; charset=utf-8' }
                 '/state' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((Get-State | ConvertTo-Json -Depth 4 -Compress))) 'application/json' }
                 '/project' {

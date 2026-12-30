@@ -35,6 +35,7 @@ function commit(h){undoStack.push(h);redoStack=[];rebuild()}
 // czas w klipie z pozycji w sekwencji (w zapetlonym klipie zawija sie)
 const clipTime=(clip,at)=>clip.rep?clip.start+((at%clip.clen)+clip.clen)%clip.clen:Math.max(0,at);
 function change(n,dt,dp,dlen){
+  if(trackOf(n.t).rhythm) dp=0;                 // perkusji nie przenosimy miedzy padami
   const e=n.ev,at=n.clip.rep?e.time-n.clip.start:e.time;
   e.time=clipTime(n.clip,at+dt);
   e.note.note=Math.max(0,Math.min(127,e.note.note+dp));
@@ -49,11 +50,14 @@ function clipFor(name){
   return null;
 }
 function create(at,pitch){
+  const row=pitch<floor?drumRows[floor-1-pitch]:null;
+  if(row) armed=row.t;
   const t=trackOf(armed);if(!t){say('Najpierw kliknij nazwę tracka');return null}
+  if(t.rhythm&&!row){say('Perkusję rysuj w jej wierszach pod nutami');return null}
   const clip=clipFor(armed);if(!clip){say('Ten track nie ma klipu w tej sekwencji');return null}
   const i=model.seqs.indexOf(seq()),trans=model.data.sequences[i].value.transposition||0;
-  const base=t.base+trans+fixOf(t);let w=pitch-base;
-  if(t.prog.type!==3) w-=keygroupShift(t.prog,w).st;
+  let w=row?row.w:pitch-(t.base+trans+fixOf(t));
+  if(t.type==='keygroup') w-=keygroupShift(t.prog,w).st;
   w=Math.max(0,Math.min(127,w));
   const h=snapshot(clip.events),len=Math.max(+$('snap').value,120);
   const e={version:2,time:clipTime(clip,at),type:3,channel:1,selected:false,muted:false,invented:false,note:{version:1,note:w,velocity:.7874015748031497,length:len}};
@@ -69,6 +73,7 @@ const noteOf=e=>seq().notes.find(n=>n.ev===e);
 sc.addEventListener('pointerdown',ev=>{
   const {x,y}=point(ev);
   if(!model||ev.button>1||x>sc.clientWidth||y>sc.clientHeight) return;
+  $('side').classList.remove('open');
   const q=ev.button===0?hit(x,y):null;
   drag={x:ev.clientX,y:ev.clientY,l:sc.scrollLeft,t:sc.scrollTop,lx:ev.clientX,ly:ev.clientY,ox:ev.clientX,oy:ev.clientY,mode:'pan',moved:false};
   if(y<RULER) drag.mode='zx';
@@ -76,10 +81,10 @@ sc.addEventListener('pointerdown',ev=>{
   else if(q){
     const n=q.n;selected=n.ev;armed=n.t;
     Object.assign(drag,{mode:onEdge(q,x)?'resize':'move',n,h:snapshot(n.clip.events),orig:structuredClone(n.ev),pitch:n.n});
-    Player.preview(n.n);legend();draw();
+    hear(n);legend();draw();
   }else if(drawMode&&ev.button===0){
     const q_=+$('snap').value,at=Math.floor(tickAt(x)/q_)*q_,made=create(at,pitchAt(y));
-    if(made){Object.assign(drag,{mode:'new',at,...made});Player.preview(made.pitch);rebuild()}
+    if(made){Object.assign(drag,{mode:'new',at,...made});hear(noteOf(made.e));rebuild()}
   }else if(selected){selected=null;draw()}
   sc.setPointerCapture(ev.pointerId);ev.preventDefault();
 });
@@ -101,7 +106,7 @@ sc.addEventListener('pointermove',ev=>{
     const e=drag.n.ev;e.time=drag.orig.time;e.note.note=drag.orig.note.note;e.note.length=drag.orig.note.length;
     drag.mode==='move'?change(drag.n,dt,dp,0):change(drag.n,0,0,dt);
     model=buildModel(model.data);refresh();
-    const pitch=drag.pitch+dp;if(dp&&pitch!==drag.heard){drag.heard=pitch;Player.preview(pitch)}
+    const pitch=drag.pitch+dp;if(dp&&!trackOf(drag.n.t).rhythm&&pitch!==drag.heard){drag.heard=pitch;Player.preview(pitch)}
   }
   drag.lx=ev.clientX;drag.ly=ev.clientY;
 });
@@ -125,10 +130,13 @@ sc.addEventListener('contextmenu',ev=>{
 sc.addEventListener('dblclick',ev=>{const {x,y}=point(ev);if(model&&!drawMode&&!hit(x,y)) refresh(true)});
 
 // ---------- odtwarzanie ----------
+// perkusja dostaje rodzaj brzmienia z nazwy tracka
+const drumKind=name=>/kick|stop/i.test(name)?'kick':/snare|werb|clap/i.test(name)?'snare':/tom/i.test(name)?'tom':/cym|crash|ride/i.test(name)?'cymbal':'hat';
 function audible(){
-  const shown=seq().notes.filter(n=>!hidden.has(n.t)),loud=shown.filter(n=>!trackOf(n.t).muted);
-  return loud.length?loud:shown;
+  const shown=seq().notes.filter(visible),loud=shown.filter(n=>!trackOf(n.t).muted);
+  return (loud.length?loud:shown).map(n=>trackOf(n.t).rhythm?{...n,drum:drumKind(n.t)}:n);
 }
+function hear(n){if(!n)return;trackOf(n.t).rhythm?Player.previewDrum(drumKind(n.t)):Player.preview(n.n)}
 function play(){
   const s=seq();
   Player.start(audible,s.len,s.bpm||120,playPos,p=>{
@@ -150,7 +158,7 @@ $('redo').onclick=()=>restore(redoStack,undoStack);
 $('discard').onclick=()=>{resetHistory();loadedKey='';tick()};
 $('export').onclick=async()=>{
   $('export').disabled=true;say('Zapisuję kopię…');
-  try{const name=await saveCopy(Music.writeNotes(shownText,model.data),'edycja');resetHistory();loadedKey='';say('Zapisano „'+name+'” – otwórz w MPC')}
+  try{const name=await saveCopy(Music.writeNotes(shownText,model.data),'edycja');undoStack=[];redoStack=[];buttons();say('Zapisano „'+name+'” – otwórz w MPC')}
   catch(e){say('Kopia nieudana: '+e.message);buttons()}
 };
 addEventListener('keydown',ev=>{
@@ -164,7 +172,7 @@ addEventListener('keydown',ev=>{
     const n=noteOf(selected);if(!n) return;
     const q=+$('snap').value>1?+$('snap').value:60,move={arrowup:[0,ev.shiftKey?12:1],arrowdown:[0,ev.shiftKey?-12:-1],arrowleft:[-q,0],arrowright:[q,0]}[k];
     if(k==='delete'||k==='backspace'){ev.preventDefault();remove(n)}
-    else if(move){ev.preventDefault();const h=snapshot(n.clip.events);change(n,move[0],move[1],0);if(move[1])Player.preview(n.n+move[1]);commit(h)}
+    else if(move){ev.preventDefault();const h=snapshot(n.clip.events);change(n,move[0],move[1],0);if(move[1]&&!trackOf(n.t).rhythm)Player.preview(n.n+move[1]);commit(h)}
   }
 });
 addEventListener('beforeunload',ev=>{if(dirty()){ev.preventDefault();ev.returnValue=''}});

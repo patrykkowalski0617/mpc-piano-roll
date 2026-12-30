@@ -1,8 +1,8 @@
 # MPC Piano Roll
 
-Wszystkie strojone ścieżki projektu **Akai MPC 3** na jednym piano rollu, w kolorach tracków z MPC. MPC 3 pokazuje w edytorze jeden track naraz, a tu widać całą harmonię i rejestry razem.
+Wszystkie tracki projektu **Akai MPC 3** na jednym piano rollu, w kolorach tracków z MPC. MPC 3 pokazuje w edytorze jeden track naraz, a tu widać całą harmonię, akordy, skalę i rejestry razem.
 
-Narzędzie **tylko czyta** pliki projektów `.xpj` i ustawienia MPC 3. Niczego w nich nie zmienia i działa lokalnie (`localhost`).
+Oryginalnych projektów `.xpj` i ustawień MPC 3 narzędzie **nigdy nie zmienia**. Zmiany (nuty, kolory) zapisuje tylko jako **nową kopię** projektu. Działa lokalnie (`localhost`).
 
 ## Instalacja (Windows)
 
@@ -18,33 +18,38 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 
 ## Działanie
 
-- Widok odświeża się po każdym **Save** (z MPC One lub z MPC 3), także po zapisie jako nowa wersja.
-- Pokazywane są tracki **plugin** i **keygroup**. Programy Drum i pluginy DrumSynth są pomijane.
-- Wyciszone tracki są przygaszone.
+- Widok odświeża się po każdym **Save** (z MPC One lub z MPC 3). Dopóki masz niezapisane zmiany, nie przeładowuje się sam.
+- Lista pokazuje tracki z numerem z MPC i ikoną typu; przełączniki **Melodyczne** / **Rytmiczne**. Perkusja ma własne wiersze pod nutami.
+- Nad siatką akordy takt po takcie; przycisk z tonacją otwiera skalę, wszystkie akordy i odstępstwa.
+- **Kopia z unikalnymi kolorami** i **Zapisz kopię ze zmianami** tworzą nowy plik obok oryginału (z `_[ProjectData]`).
+- **Skille** otwierają okno Claude Code z wybranym skillem MPC i bieżącym projektem (wymaga rozszerzenia Claude Code i zalogowanej subskrypcji).
 
 | Akcja | Efekt |
 |---|---|
 | dwa palce na touchpadzie / kółko | przewijanie (Shift + kółko: w bok) |
 | szczypnięcie / Ctrl + kółko | zoom w obu kierunkach wokół kursora |
 | Ctrl + Shift + kółko / Alt + kółko | zoom tylko w poziomie / tylko w pionie |
-| przeciąganie siatki | przesuwanie |
-| przeciąganie linijki / klawiatury | zoom w poziomie / w pionie |
 | dwuklik / Dopasuj | cała sekwencja w oknie |
-| klik / prawy klik w nazwę tracka | ukryj-pokaż / tylko ten |
-| Transpozycje | tabela przesunięć każdego tracka, z ręczną poprawką |
-| rozróżnij te same kolory | ten sam kolor z MPC, inny wzór |
+| klik w nazwę tracka | tylko ten track i rysowanie w nim (drugi klik: wszystkie) |
+| oko / prawy klik w tracku | ukryj-pokaż |
+| przeciągnięcie nuty / jej prawej krawędzi | przesunięcie i transpozycja / długość |
+| B (Rysuj) + przeciągnięcie | nowa nuta w uzbrojonym tracku |
+| prawy klik w nutę / Delete | usunięcie |
+| strzałki (z Shift: oktawa) | przesuwanie zaznaczonej nuty |
+| Ctrl + Z / Ctrl + Y | cofnij / ponów |
+| spacja, klik w linijkę taktów | odtwarzanie, ustawienie startu |
+
+Odtwarzacz to podgląd: melodia gra samplami fortepianu [Salamander Grand Piano](https://tonejs.github.io/audio/salamander/) (Alexander Holm, CC-BY; bez internetu prosty syntezator), perkusja dźwiękami syntetycznymi. Nie są to brzmienia z projektu.
 
 ## Wysokość dźwięku
 
-Nuty są rysowane tam, gdzie brzmią: zapis + transpozycja sekwencji, tracka, programu i keygroupu (także `coarseTune`).
-Ustawień oktaw i stroju wewnątrz wtyczek (Hype, Odyssey, Electric) nie da się wiarygodnie odczytać z pliku.
-Kilka tracków ma wartości zmierzone z eksportu audio wersji v-26 (po zmianie ustawień wtyczki mogą być nieaktualne). Tracki ze znakiem **?** są niesprawdzone: poprawkę w półtonach wpisuje się w tabeli **Transpozycje**.
+Nuty są rysowane tam, gdzie brzmią: zapis + transpozycja sekwencji, tracka, programu, keygroupu (także `coarseTune`) oraz Transpose w Hype i Transpose/Coarse w Odyssey, czytane ze stanu wtyczki w pliku.
+Znak **?** oznacza przypadek niepewny (nieznana wtyczka lub efekt zmieniający wysokość); poprawkę w półtonach wpisuje się w tabeli **Transpozycje**.
 
 ## Ograniczenia
 
-- Niezapisane zmiany nie są widoczne.
-- Otwarcie starszego projektu bez zapisu jest wykrywane z listy ostatnich projektów MPC. Gdyby to nie zadziałało, wybierz projekt z listy **Projekt**.
-- Warstwy oktawowe w brzmieniu i pitch bend nie są rysowane.
+- Niezapisane w MPC zmiany nie są widoczne.
+- Pitch bend, drugi oscylator w interwale i efekty zmieniające wysokość nie są przeliczane.
 
 ## Pliki
 
@@ -52,6 +57,9 @@ Kilka tracków ma wartości zmierzone z eksportu audio wersji v-26 (po zmianie u
 |---|---|
 | `app/server.ps1` | obserwuje MPC i projekty, serwuje widok na `localhost:47333` |
 | `app/index.html` | piano roll |
+| `app/music.js` | strojenie wtyczek, akordy i skala, zapis `.xpj` do kopii |
+| `app/player.js` | odtwarzacz |
+| `app/editor.js` | edycja nut |
 | `app/run.vbs` | uruchamia serwer bez okna konsoli |
 | `INSTALUJ.bat` | kopiuje program do `%LOCALAPPDATA%\MPCPianoRoll`, dodaje autostart i skrót |
 

@@ -197,10 +197,53 @@ M.analyze=function(notes,len,bar){
   return {key,chords,outside,names};
 };
 
+// ---------- gzip tak jak MPC ----------
+// MPC czyta naglowek tekstowy jako osobny kawalek strumienia: po naglowku i po JSON musi byc sync flush,
+// inaczej czasem odmawia otwarcia pliku. CompressionStream tego nie umie, stad wlasny deflate (LZ77 + stale kody).
+const LBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+const LEXT=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+const DBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+const DEXT=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+M.gzipMPC=function(text){
+  const data=new TextEncoder().encode(text),split=new TextEncoder().encode(text.slice(0,text.indexOf('{'))).length;
+  let out=new Uint8Array(1<<16),len=0,acc=0,n=0;
+  const byte=b=>{if(len===out.length){const o=new Uint8Array(len*2);o.set(out);out=o}out[len++]=b};
+  const bits=(v,c)=>{acc|=v<<n;n+=c;while(n>=8){byte(acc&255);acc>>>=8;n-=8}};
+  const huff=(code,c)=>{let r=0;for(let i=0;i<c;i++)r|=((code>>i)&1)<<(c-1-i);bits(r,c)};
+  const sym=s=>s<144?huff(48+s,8):s<256?huff(400+s-144,9):s<280?huff(s-256,7):huff(192+s-280,8);
+  for(const b of [31,139,8,0,0,0,0,0,0,10]) byte(b);
+  const head=new Int32Array(1<<15).fill(-1),prev=new Int32Array(32768);
+  const hash=i=>((data[i]<<10)^(data[i+1]<<5)^data[i+2])&32767;
+  const insert=i=>{if(i+2<data.length){const h=hash(i);prev[i&32767]=head[h];head[h]=i}};
+  const block=(from,to)=>{
+    bits(0,1);bits(1,2);
+    for(let i=from;i<to;){
+      let best=0,dist=0;const max=Math.min(258,to-i);
+      if(max>=3) for(let j=head[hash(i)],tries=64;j>=0&&i-j<=32768&&tries--;j=prev[j&32767]){
+        let l=0;while(l<max&&data[j+l]===data[i+l]) l++;
+        if(l>best){best=l;dist=i-j;if(l===max) break}
+      }
+      if(best>=3){
+        let c=28;while(LBASE[c]>best) c--;sym(257+c);bits(best-LBASE[c],LEXT[c]);
+        let d=29;while(DBASE[d]>dist) d--;huff(d,5);bits(dist-DBASE[d],DEXT[d]);
+        while(best--) insert(i++);
+      }else{sym(data[i]);insert(i++)}
+    }
+    sym(256);
+    bits(0,3);if(n) bits(0,8-n);for(const b of [0,0,255,255]) byte(b);       // sync flush
+  };
+  block(0,split);block(split,data.length);
+  byte(3);byte(0);
+  let crc=-1;const table=new Int32Array(256).map((_,i)=>{for(let k=0;k<8;k++) i=i&1?0xedb88320^(i>>>1):i>>>1;return i});
+  for(let i=0;i<data.length;i++) crc=table[(crc^data[i])&255]^(crc>>>8);
+  for(const v of [(crc^-1)>>>0,data.length>>>0]) for(let k=0;k<32;k+=8) byte(v>>>k&255);
+  return out.slice(0,len);
+};
+
 // ---------- kolory ----------
-// pozycje liczb "colour" trackow w tekscie JSON: podmieniamy same cyfry, reszta pliku zostaje bajt w bajt
-M.colourSpans=function(text){
-  const spans=[],stack=[];let i=text.indexOf('{'),key=null;
+// pozycje wartosci w tekscie JSON (sciezka np. data.tracks.3.colour); plik zmieniamy tylko w tych miejscach
+M.scan=function(text,want){
+  const spans=[],stack=[];let i=text.indexOf('{');
   const path=()=>stack.map(f=>f.arr?f.i:f.key).join('.');
   while(i<text.length){
     const c=text[i];
@@ -208,21 +251,58 @@ M.colourSpans=function(text){
       let j=i+1;while(text[j]!=='"') j+=text[j]==='\\'?2:1;
       let k=j+1;while(' \t\r\n'.includes(text[k])) k++;
       const top=stack[stack.length-1];
-      if(top&&!top.arr&&text[k]===':'){top.key=JSON.parse(text.slice(i,j+1));i=k+1;continue}
+      if(top&&!top.arr&&text[k]===':'){top.key=text.slice(i+1,j);i=k+1;continue}
       i=j+1;continue;
     }
-    if(c==='{'||c==='['){stack.push({arr:c==='[',i:0,key:null})}
-    else if(c==='}'||c===']'){stack.pop();if(!stack.length) break}
+    if(c==='{'||c==='['){const p=path();stack.push({arr:c==='[',i:0,key:null,hit:want.test(p)?{path:p,start:i}:null})}
+    else if(c==='}'||c===']'){const f=stack.pop();if(f.hit){f.hit.end=i+1;spans.push(f.hit)}if(!stack.length) break}
     else if(c===','){const top=stack[stack.length-1];if(top?.arr) top.i++}
-    else if(c>='0'&&c<='9'){
-      let j=i;while(/[0-9.eE+-]/.test(text[j])) j++;
-      const m=/^data\.tracks\.(\d+)\.colour$/.exec(path());
-      if(m) spans.push({track:+m[1],start:i,end:j,value:+text.slice(i,j)});
+    else if(c==='-'||c>='0'&&c<='9'){
+      let j=i+1;while(/[0-9.eE+-]/.test(text[j])) j++;
+      const p=path();if(want.test(p)) spans.push({path:p,start:i,end:j});
       i=j;continue;
     }
     i++;
   }
-  return spans;
+  return spans.sort((x,y)=>x.start-y.start);
+};
+const splice=(text,edits)=>{let out=text;for(const e of edits.slice().sort((x,y)=>y.start-x.start)) out=out.slice(0,e.start)+e.next+out.slice(e.end);return out};
+M.colourSpans=text=>M.scan(text,/^data\.tracks\.\d+\.colour$/).map(s=>({...s,track:+s.path.split('.')[2],value:+text.slice(s.start,s.end)}));
+
+// ---------- zapis nut ----------
+// data: obiekt po edycjach. Niezmienione zdarzenia zachowuja oryginalny tekst, w zmienionych podmieniamy tylko liczby.
+const clean=e=>JSON.stringify(e,(k,v)=>k==='_src'?undefined:v);
+const float=v=>Number.isInteger(v)?v+'.0':String(v);
+function patchNote(slice,e){
+  return slice.replace(/("time":\s*)\d+/,(_,p)=>p+e.time).replace(/("note":\s*)\d+/,(_,p)=>p+e.note.note)
+    .replace(/("length":\s*)\d+/,(_,p)=>p+e.note.length).replace(/("velocity":\s*)[\d.eE+-]+/,(_,p)=>p+float(e.note.velocity));
+}
+// nowa nuta: wzor z istniejacej, bez jej mikrotonow, ratchetu i prawdopodobienstwa
+const blank=slice=>slice.replace(/("modifierActiveState\d+":\s*)true/g,'$1false').replace(/("probability":\s*)\d+/,'$1100')
+  .replace(/("ratchet":\s*)\d+/,'$11').replace(/("muted":\s*)true/,'$1false').replace(/("selected":\s*)true/,'$1false');
+const clipsOf=data=>data.sequences.flatMap((s,i)=>s.value.trackClipMaps.flatMap((map,j)=>map.map((c,k)=>
+  ({path:`data.sequences.${i}.value.trackClipMaps.${j}.${k}.value.eventList.events`,events:c.value.eventList?.events}))));
+M.tagEvents=data=>{for(const c of clipsOf(data)) c.events?.forEach((e,i)=>e._src=i)};
+M.writeNotes=function(text,data){
+  const before=clipsOf(JSON.parse(text.slice(text.indexOf('{'))).data),after=clipsOf(data);
+  const changed=after.filter((c,i)=>c.events&&JSON.stringify(c.events.map(clean))!==JSON.stringify(before[i].events.map(clean)));
+  if(!changed.length) return text;
+  const spans=M.scan(text,/\.eventList\.events(\.\d+)?$/),byPath=new Map(spans.map(s=>[s.path,s]));
+  const slice=s=>text.slice(s.start,s.end);
+  const sample=spans.map(s=>/\.\d+$/.test(s.path)?slice(s):'').find(t=>/"type":\s*3\b/.test(t));
+  const edits=changed.map(c=>{
+    const orig=before[after.indexOf(c)].events,own=i=>slice(byPath.get(c.path+'.'+i));
+    const template=orig.findIndex(e=>e.type===3);
+    const items=c.events.slice().sort((x,y)=>x.time-y.time).map(e=>{
+      const i=e._src;
+      if(i!=null) return clean(orig[i])===clean(e)?own(i):patchNote(own(i),e);
+      const base=template>=0?own(template):sample;
+      if(!base) throw new Error('brak wzoru nuty w projekcie');
+      return patchNote(blank(base),e);
+    });
+    return {...byPath.get(c.path),next:items.length?'[\n'+items.join(',\n')+'\n]':'[]'};
+  });
+  return splice(text,edits);
 };
 const rgb=c=>[c>>16&255,c>>8&255,c&255];
 const dist=(a,b)=>{const [r,g,u]=rgb(a),[x,y,z]=rgb(b),m=(r+x)/2;return (2+m/256)*(r-x)**2+4*(g-y)**2+(2+(255-m)/256)*(u-z)**2};
@@ -241,8 +321,6 @@ M.uniqueColours=function(text,names){
     used.push(best);seen.add(best);
     edits.push({...s,next:best+(s.value-c)});
   }
-  let out=text;
-  for(const e of edits.slice().reverse()) out=out.slice(0,e.start)+e.next+out.slice(e.end);
-  return {text:out,changed:edits.length};
+  return {text:splice(text,edits),changed:edits.length};
 };
 })(typeof module!=='undefined'?module.exports:(window.Music={}));

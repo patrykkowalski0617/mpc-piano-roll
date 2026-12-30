@@ -1,15 +1,15 @@
 # MPC Piano Roll
 
-Jeden piano roll ze wszystkimi strojonymi trackami (pluginy i keygroupy, bez perkusji) projektu MPC 3 (.xpj).
+Jeden piano roll ze wszystkimi trackami (perkusja do wyłączenia) projektu MPC 3 (.xpj).
 Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instrukcje.
 
 ## Zasady
-- Projektów MPC (.xpj) nigdy nie zmieniaj, tylko czytaj.
+- Oryginalnych projektów MPC (.xpj) nigdy nie zmieniaj. Zapis tylko jako nowa kopia (zgoda użytkownika: kolory, edycje nut).
 - Na dysku F: nie usuwaj plików, przenoś do `F:\_DO_USUNIECIA`.
 - Obsługa ma być maksymalnie bezobsługowa (autostart z MPC 3, śledzenie bieżącego projektu i zapisów).
 
 ## Pliki i uruchamianie
-- `app/server.ps1` lokalny serwer (localhost:47333), `app/index.html` cały interfejs, `app/run.vbs`, `app/icon.ico`.
+- `app/server.ps1` lokalny serwer (localhost:47333), `app/index.html` interfejs, `app/music.js` (strojenie, akordy, zapis xpj), `app/player.js`, `app/editor.js`, `app/run.vbs`, `app/icon.ico`.
 - `INSTALUJ.bat` kopiuje `app/` do `%LOCALAPPDATA%\MPCPianoRoll`, tworzy skróty i otwiera okno. Po każdej zmianie w `app/` uruchom go.
 - GitHub: https://github.com/patrykkowalski0617/mpc-piano-roll (gałąź `main`).
 
@@ -20,13 +20,13 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Klawiatura fortepianu i ikona według proporcji z https://github.com/patrykkowalski0617/react-piano-keyboard.
 
 ## Stan
-- Wewnętrznego strojenia Hype / Odyssey / Electric nie umiemy odczytać z pliku. `MEASURED` w `index.html` to wartości zmierzone z eksportu audio projektu 02#12 v-26 (Bass organs +12, Chord 0, Organ 0, Bell 0); ustawienia Hype od tego czasu się zmieniły.
-- Odyssey niesprawdzone (eksport `Odyssey solo` był cichy). Do zmierzenia z osobnych ścieżek; użytkownik może wpisać poprawkę w "Transpozycje".
+- Strojenie czytane z pliku (`Music.pluginShift`): Hype Transpose, Odyssey przełącznik + Coarse VCO, Electric nie ma. Zasięg ±2 oktawy przełącznika Odyssey to założenie, niesprawdzone słuchem (`Odyssey solo` = -24).
 - Nazwy nut jak w MPC: MIDI 60 = C3.
-- Instalacja i widok działają pod Windows 10 (2026-12-30). Nie sprawdzone na prawdziwym touchpadzie.
+- Nie sprawdzone: otwarcie zapisanej kopii w samym MPC 3, przyciski skilli (klik), dźwięk odtwarzacza, prawdziwy touchpad.
+- Przyciski skilli uruchamiają Claude Code (subskrypcja, bez API); skille pisane pod Cowork, launcher dodaje im instrukcję.
 
 ## Cel (słowami użytkownika, skrótowo)
-- "Wszystkie tracki na jednym piano rollu", w kolorach tracków; pominąć perkusjonalia. MPC 3 nie pokazuje tego sam.
+- "Wszystkie tracki na jednym piano rollu", w kolorach tracków; perkusja i pozostałe tracki też, z przełącznikami melodyczne/rytmiczne. MPC 3 nie pokazuje tego sam.
 - Ma działać przy zapisie z MPC One (bez klawiatury) i z MPC 3, bez ręcznego odświeżania i wybierania plików.
 - Jak najmniej udziału użytkownika, także przy instalacji i Gicie.
 
@@ -44,10 +44,11 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 ## Strojenie wtyczek: co już zbadane
 - Projekt testowy: `F:\2026\Remakes\rining\02#12 v-36.xpj`; stemy z v-26 w `stems tune A` (sekwencja Mother, 69 BPM).
 - Stan pluginu: JUCE base64 `<bajty>.<znaki>`, alfabet `.A-Za-z0-9+`, bity od najmłodszego.
-- Odyssey: rekordy po 12 bajtów (tag 4 znaki, uint32, float32 pod offsetem +8). Tagi: `ooct` (przełącznik oktawy), `1crs`/`2crs` (strój VCO), `1fin`/`2fin`, `1alf`, `2syn`. Przeliczenie na półtony nieznane.
-- Hype: nagłówek `SmartSynth`, nazwa presetu, potem floaty bez nazw. Parametr oktawy nie znaleziony (prawdopodobnie Macro Pitch/Octave).
+- Odyssey: rekordy po 12 bajtów (tag 4 znaki, uint32, float32 pod offsetem +8). `ooct` 0/0,5/1 = -24/0/+24; `1crs`/`2crs` środek 0,4209, oktawa 0,1531; `pfm2`/`pfm3` poziomy VCO w filtrze (brany głośniejszy).
+- Hype: po znaczniku 0x2711..0x2713 i uint32 78 idzie 78 floatów; indeks 63 = Transpose, półtony = round((v-0,5)*72). Mapa parametrów: `C:\ProgramData\Akai\MPC 3\Synths\AIR Music Technology - MPC - Hype\Plugin Skins`.
+- Zapis .xpj: nie serializuj całego JSON od nowa (długie inty), podmieniaj fragmenty tekstu; gzip musi mieć nagłówek tekstowy w osobnym bloku deflate (`Music.gzipMPC`).
 - Pomiar: MPC 3 > File > Export > As Audio Mixdown z "Separate tracks"; eksport idzie w tempie transportu. Porównać energię przy zapisanej nucie -24/-12/0/+12 (MIDI 60 = 261,6 Hz).
-- Poprawki ręczne z UI siedzą w localStorage (klucz: track|plugin|preset, dla Odyssey także odcisk strojenia).
+- Poprawki ręczne z UI siedzą w localStorage (klucz: track|plugin|preset|wartość z pliku).
 
 ## Pułapki z poprzedniej pracy
 - Nie zakładaj narzędzia w folderze projektów muzycznych; jego miejsce to `F:\MPC Tools\MPC Piano Roll`.
