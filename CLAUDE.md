@@ -4,6 +4,7 @@ Jeden piano roll ze wszystkimi trackami (perkusja do wyłączenia) projektu MPC 
 Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instrukcje.
 
 ## Zasady
+- Aplikację zmieniaj tylko za wyraźną zgodą użytkownika w tej sesji. Raport, analiza ani skill muzyczny to nie prośba o zmianę: opisz ją i zapytaj. Pilnuje tego hak `~/.claude/hooks/mpc-zgoda.js` (wpięty w `~/.claude/settings.json`): pierwsza zmiana w sesji pokazuje pytanie o zgodę. Nie obchodź go.
 - Oryginalnych projektów MPC (.xpj) nigdy nie zmieniaj. Zapis jako nowa kopia (zgoda użytkownika: kolory, edycje nut). Wyjątek na prośbę użytkownika: przycisk „Zapisz w tym pliku” w aplikacji (dwa kliknięcia, kopia zapasowa w `%LOCALAPPDATA%\MPCPianoRoll\backup`). Claude i skille nadal nie nadpisują projektów.
 - Na dysku F: nie usuwaj plików, przenoś do `F:\_DO_USUNIECIA`.
 - Obsługa ma być maksymalnie bezobsługowa (autostart z MPC 3, śledzenie bieżącego projektu i zapisów).

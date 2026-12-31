@@ -232,7 +232,7 @@ function Invoke-Post($ctx) {
             $context = Save-Context $path $ctx.Request.InputStream
             # skille powstaly w Cowork, wiec mowimy im, gdzie teraz dzialaja (bez cudzyslowow w tresci)
             $note = $(if ($name -eq 'mpc-kolory') { 'Uruchomienie z aplikacji MPC Piano Roll: kolory pokaz w niej komenda proponuj. ' }) + 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
-                'Zapis, wczytanie i eksport w MPC (takze osobne tracki do pomiaru) rob sam, jesli masz narzedzia sterowania ekranem; w przeciwnym razie popros o to uzytkownika. ' +
+                'Zapis, wczytanie i eksport w MPC (takze osobne tracki do pomiaru) rob sam, jesli masz narzedzia sterowania ekranem; w przeciwnym razie popros o to uzytkownika. Kodu aplikacji MPC Piano Roll (F:\MPC Tools\MPC Piano Roll) nie zmieniaj bez wyraznej zgody uzytkownika: potrzebna zmiane opisz i zapytaj. ' +
                 'Zanim cokolwiek zmienisz, dopytaj po polsku o to, czego brakuje (tracki, sekwencja, styl, zakres). ' +
                 'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData. ' +
                 'Nazwa wersji ma trzy liczby, np. v-36-1-0 rozdzielone myslnikami, bez kropek (stare v-36 to 1-36-0): pierwsza rosnie przy duzej przebudowie, ' +
