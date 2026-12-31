@@ -191,6 +191,17 @@ function Save-InPlace([string]$path, [IO.Stream]$body, [string]$mtime) {
     'ok'
 }
 
+# dane z aplikacji dla skilla (brzmiace wysokosci, akordy, zaznaczenie); poza AppData, bo aplikacja Claude ze Store ja przekierowuje
+function Save-Context([string]$path, [IO.Stream]$body) {
+    $text = (New-Object IO.StreamReader($body, [Text.Encoding]::UTF8)).ReadToEnd()
+    if (-not $text) { return '' }
+    $folder = Join-Path $env:USERPROFILE 'MPCPianoRoll\kontekst'
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $file = Join-Path $folder "$([IO.Path]::GetFileNameWithoutExtension($path)).md"
+    [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($false)))
+    $file
+}
+
 function Save-Copy([string]$path, [IO.Stream]$body, [string]$bump) {
     if (@('major', 'minor', 'patch') -notcontains $bump) { $bump = 'minor' }
     $folder = [IO.Path]::GetDirectoryName($path); $base = [IO.Path]::GetFileNameWithoutExtension($path)
@@ -218,15 +229,17 @@ function Invoke-Post($ctx) {
             $name = [string]$ctx.Request.QueryString['name']
             if (-not (Get-Skills | Where-Object { $_.name -eq $name })) { Send-Text $ctx 'nie ma takiego skilla' 404; return }
             $desktop = [string]$ctx.Request.QueryString['where'] -ne 'terminal'
+            $context = Save-Context $path $ctx.Request.InputStream
             # skille powstaly w Cowork, wiec mowimy im, gdzie teraz dzialaja (bez cudzyslowow w tresci)
             $note = $(if ($name -eq 'mpc-kolory') { 'Uruchomienie z aplikacji MPC Piano Roll: kolory pokaz w niej komenda proponuj. ' }) + 'Dzialasz w Claude Code na tym komputerze, nie w Cowork: zamiast narzedzi device_* czytaj i zapisuj pliki bezposrednio. ' +
-                'Oknem MPC nie sterujesz: gdy trzeba zapisac, wczytac albo wyeksportowac w MPC, popros o to uzytkownika. ' +
+                'Zapis, wczytanie i eksport w MPC (takze osobne tracki do pomiaru) rob sam, jesli masz narzedzia sterowania ekranem; w przeciwnym razie popros o to uzytkownika. ' +
                 'Zanim cokolwiek zmienisz, dopytaj po polsku o to, czego brakuje (tracki, sekwencja, styl, zakres). ' +
                 'Oryginalu nie nadpisuj, zapisz nowa wersje z wlasnym folderem ProjectData. ' +
                 'Nazwa wersji ma trzy liczby, np. v-36-1-0 rozdzielone myslnikami, bez kropek (stare v-36 to 1-36-0): pierwsza rosnie przy duzej przebudowie, ' +
                 'druga przy zamierzonej zmianie w muzyce (nowy track, edycja nut, brzmienia, aranzu), trzecia przy poprawce technicznej ' +
                 '(to, czego uzytkownik nie moze zrobic sam w MPC, np. kolory lub naprawa pliku). Nizsze liczby zeruj, nie zajmuj istniejacej nazwy, ' +
                 'w razie watpliwosci zapytaj.'
+            if ($context) { $note = "Najpierw przeczytaj plik $context - aplikacja podaje tam brzmiace wysokosci (oktawy) wszystkich glosow, akordy, pady perkusji i zaznaczone nuty; przyjmij je i nie pytaj o to, co tam jest. " + $note }
             if ($desktop) {
                 # aplikacja Claude na pulpicie: link wpisuje polecenie w pole, wysyla je uzytkownik; modelu link nie przyjmuje
                 Start-Process ("claude://code/new?q=$([uri]::EscapeDataString("/$name Projekt: $path . $note"))" +
@@ -258,7 +271,7 @@ while ($true) {
             if ($ctx.Request.HttpMethod -eq 'POST') { Invoke-Post $ctx }
             else { switch ($ctx.Request.Url.AbsolutePath) {
                 '/' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText((Join-Path $dir 'index.html'), [Text.Encoding]::UTF8).Replace('__APP_VERSION__', (Get-AppVersion)).Replace('__VERSION__', [IO.File]::ReadAllText((Join-Path $dir 'version.txt')).Trim()))) 'text/html; charset=utf-8' }
-                { $_ -in '/music.js', '/player.js', '/editor.js' } { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir $_.TrimStart('/')))) 'text/javascript; charset=utf-8' }
+                { $_ -in '/music.js', '/player.js', '/editor.js', '/context.js' } { Send-Bytes $ctx ([IO.File]::ReadAllBytes((Join-Path $dir $_.TrimStart('/')))) 'text/javascript; charset=utf-8' }
                 '/skills' { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @(Get-Skills) -Compress))) 'application/json; charset=utf-8' }
                 '/sample' {
                     # tylko pliki wav z folderu ProjectData danego projektu

@@ -27,7 +27,7 @@ Odpowiadaj po polsku, krótko i konkretnie. Działaj sam, zamiast dawać instruk
 - Strojenie czytane z pliku (`Music.pluginShift`): Hype Transpose, Odyssey przełącznik + Coarse VCO, Electric nie ma. Zasięg ±2 oktawy przełącznika Odyssey to założenie, niesprawdzone słuchem (`Odyssey solo` = -24).
 - Nazwy nut jak w MPC: MIDI 60 = C3.
 - Nie sprawdzone: otwarcie zapisanej kopii w samym MPC 3, przyciski skilli (klik), dźwięk odtwarzacza, prawdziwy touchpad.
-- Przyciski skilli uruchamiają Claude Code (subskrypcja, bez API); skille pisane pod Cowork, launcher dodaje im instrukcję.
+- Przyciski skilli uruchamiają Claude Code (subskrypcja, bez API); skille pisane pod Cowork, launcher dodaje im instrukcję i plik z danymi (`app/context.js` → `%USERPROFILE%\MPCPianoRoll\kontekst`; pliki dla aplikacji Claude trzymać poza AppData).
 
 ## Wersjonowanie kopii
 - `v-36-1-0` = duża przebudowa - zamierzona zmiana w muzyce - poprawka techniczna (czego nie da się zrobić w MPC). Stare `v-36` = 1-36-0, nowe projekty od `v-1-0-0`. Myślniki, nie kropki (MPC ich nie przyjmuje). Logika w `Get-VersionName` (`app/server.ps1`), ta sama reguła w notce dla skilli.

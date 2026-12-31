@@ -408,11 +408,11 @@ function skillsPanel(){
   where.value=store.get('where','desktop');whereLabel.append(where);
   const sync=()=>{model_.disabled=where.value==='desktop';model_.title=model_.disabled?'W aplikacji na pulpicie model wybierasz pod polem wpisywania':''};
   where.onchange=()=>{store.set('where',where.value);sync()};sync();
-  box.replaceChildren(head,whereLabel,label,el('p','Przycisk otwiera Claude ze skillem i bieżącym projektem. Potwierdź folder; w aplikacji na pulpicie naciśnij potem Enter, żeby wysłać polecenie. Kolory pojawią się potem na liście tracków.','muted'),
+  box.replaceChildren(head,whereLabel,label,el('p','Przycisk otwiera Claude ze skillem i bieżącym projektem. Potwierdź folder; w aplikacji na pulpicie naciśnij potem Enter, żeby wysłać polecenie. Skill dostaje z aplikacji brzmiące wysokości, akordy i zaznaczone nuty z widocznej sekwencji. Kolory pojawią się potem na liście tracków.','muted'),
     ...skillList.map(k=>{
       const d=el('div',null,'skill'),b=el('button',k.title);
       b.disabled=!shownId;
-      b.onclick=async()=>{b.disabled=true;try{await post('/skill?name='+encodeURIComponent(k.name)+'&id='+shownId+'&model='+model_.value+'&where='+where.value);say(where.value==='desktop'?'Otwieram Claude na pulpicie – potwierdź folder i naciśnij Enter':'Otwieram Claude Code…')}catch(e){say('Nie udało się: '+e.message)}b.disabled=false};
+      b.onclick=async()=>{b.disabled=true;try{await post('/skill?name='+encodeURIComponent(k.name)+'&id='+shownId+'&model='+model_.value+'&where='+where.value,skillContext(lastName));say(where.value==='desktop'?'Otwieram Claude na pulpicie – potwierdź folder i naciśnij Enter':'Otwieram Claude Code…')}catch(e){say('Nie udało się: '+e.message)}b.disabled=false};
       d.append(b,el('p',k.description,'muted'));return d;
     }),...(skillList.length?[]:[el('p','Nie znalazłem skilli MPC na tym komputerze.','muted')]));
 }
@@ -841,4 +841,4 @@ async function tick(){
 skillList=store.get('skills',null);
 tick().then(loadSkills);setInterval(tick,1500);
 </script>
-<script src="editor.js"></script></body></html>
+<script src="editor.js"></script><script src="context.js"></script></body></html>

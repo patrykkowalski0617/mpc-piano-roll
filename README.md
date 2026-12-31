@@ -54,6 +54,7 @@ Odinstalowanie: `ODINSTALUJ.bat`.
 | Ctrl+C, Ctrl+V / Kopiuj, Wklej | kopia zaznaczonych nut: Ctrl+V w miejscu kursora, przycisk zaraz za oryginałem |
 | Delete / Wyczyść | usunięcie zaznaczonych nut |
 | Zapisz w tym pliku (dwa kliknięcia) | zapis bez nowej wersji; poprzednia zawartość w `%LOCALAPPDATA%\MPCPianoRoll\backup` |
+| Skille (dane dla skilla) | aplikacja zapisuje `%USERPROFILE%\MPCPianoRoll\kontekst\<projekt>.md`: brzmiące wysokości, akordy, pady, zaznaczenie |
 | Skille → Otwórz w | Claude na pulpicie (polecenie wpisane, wysyłasz Enterem) albo okno wiersza poleceń |
 | Skille → Model | model Claude dla uruchamianego skilla (domyślny, Fable, Opus, Sonnet, Haiku) |
 | Q / Do siatki | wyrównanie zaznaczonych nut do wybranej siatki (1/1–1/64, także triole) |
